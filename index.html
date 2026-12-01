@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <title>Оранжерея: прототип забега</title>
-<meta name="orangery-build" content="c7fb4ab 2026-11-26T14:02:19Z">
+<meta name="orangery-build" content="de1e167 2026-12-01T05:53:52Z">
 <style>
 /* «Оранжерея», черновой прототип забега. Стиль по orangery/design.md, эталон mockups/styles-v2.html. */
 :root{
@@ -13,6 +13,7 @@
   --r:#FF7AB6; --r2:#D63F8E; --y:#FFCB5C; --y2:#EF8E1D; --b:#5CF2E3; --b2:#17A9BC; --w:#F2FFF0; --w2:#8FEFBF;
   --white:#FFFFFF; --black:#000000; --core0:#FFFFFF; --core1:#FFF1CC; --gold:#FFD875; --dark:#06202A; --lamp-c:#FFE3A1; --petal-rim:rgba(255,255,255,.42); --tool-rim:rgba(255,255,255,.42);
   --sw-dawn:#F0B59A; --sw-day:#86CFE6; --sw-dusk:#F6A160; --sw-night:#0A2C33; --sw-night-line:rgba(140,255,220,.6);
+  --medal0:rgba(243,255,249,.16); --medal1:#DD9562; --medal2:#D5E2EA; --medal3:#FFD875;
   --over-ink:#F3FFF9; --over-muted:rgba(243,255,249,.7); --over-soil0:#0B2428; --over-soil1:#061519; --over-line:rgba(140,255,220,.4);
 }
 .t-dawn{
@@ -89,31 +90,26 @@ html,body{height:100%;margin:0;overflow:clip;background:var(--page-bg);overscrol
 .desktop #seed{transform:translate(-165px,195px)}
 .desktop #seed-c>.ring{x:-22px;y:9px;width:184px;height:36px;rx:18px}
 .desktop #seed>rect{x:-22px;y:5px;width:184px;height:44px}
-.desktop #theme-picker{transform:translate(269.4px,200.4px) scale(.8)}
-.desktop #theme-picker>rect{y:4.5px;height:45px;rx:22.5px;stroke-width:1.5px!important}
-.desktop #herb>.ring,.desktop #snd>.ring{stroke-width:.933px!important}
+.desktop #herb>.ring,.desktop #gear>.ring{stroke-width:.933px!important}
 .desktop #herb{transform:translate(106.14px,187.29px) scale(1.2857)}
-.desktop #snd{transform:translate(106.43px,187.29px) scale(1.2857)}
-.desktop #herb>rect,.desktop #snd>rect{y:10px;width:34px;height:34px}
+.desktop #gear{transform:translate(106.43px,187.29px) scale(1.2857)}
+.desktop #herb>rect,.desktop #gear>rect{y:10px;width:34px;height:34px}
 .desktop #herb>rect{x:301px}
-.desktop #snd>rect{x:335px}
+.desktop #gear>rect{x:335px}
 .desktop #score-group{transform:translate(-329px,212px) scale(1.2)}
 .desktop #best-chip{transform:translate(-168px,271px)}
 .desktop #best-chip>.ring{display:none}
 .desktop #best{font-size:13px!important}
-.desktop #restart{transform:translate(-372px,502px)}
-.desktop #restart>.ring{x:281px;width:72px}
-.desktop #help{transform:translate(-467px,-55px)}
-.desktop #help>.ring{x:296px;y:607px;width:72px;height:36px;rx:18px}
-.desktop #help>rect:not(.ring){x:296px;y:603px;width:72px;height:44px}
-.desktop #help>.ring{fill:var(--chip)!important;stroke:var(--chip-line)!important}
-.desktop #help text{font-size:14px!important;fill:var(--ink-top)!important}
+.desktop #restart{display:none}
 .desktop #label,.desktop #goals{transform:none}
 /* в обучении на месте вывески стоит подсказка, а целей ещё нет */
 .desktop .tut-active #desk-sign,.desktop .tut-active #desk-goal-title{visibility:hidden}
 .piece{cursor:grab}
 .btn{cursor:pointer;outline:none}
-.btn:focus-visible .ring{stroke:var(--focus);stroke-width:2.5}
+/* обводка кнопок задана прямо в их стиле, поэтому фокус с клавиатуры обязан его перебивать, иначе он не виден */
+.btn:focus-visible .ring{stroke:var(--focus)!important;stroke-width:2.5px!important}
+.desktop #herb:focus-visible>.ring,.desktop #gear:focus-visible>.ring{stroke-width:2px!important}
+#score,#best{font-variant-numeric:tabular-nums}
 .sw-dawn,.sw-day,.sw-dusk{stroke:var(--sw-ring);stroke-width:1.2}.sw-dawn{fill:var(--sw-dawn)}.sw-day{fill:var(--sw-day)}.sw-dusk{fill:var(--sw-dusk)}.sw-night{fill:var(--sw-night);stroke:var(--sw-night-line);stroke-width:1}
 .eat{fill:none;stroke:var(--gold);stroke-width:1.8;stroke-dasharray:5 4}
 .digc{fill:transparent;pointer-events:all;cursor:pointer;animation:digin .12s ease-out}
@@ -228,7 +224,25 @@ const PURE=(()=>{
     const daily=obj(r.daily)&&isDate(r.daily.date)?{date:r.daily.date,done:!!r.daily.done,run:obj(r.daily.run)?clone(r.daily.run):null,result:obj(r.daily.result)?clone(r.daily.result):null}:null;
     /* какие карточки ступеней игрок уже видел; null значит «записи ещё нет» (её не было до появления ступеней) */
     const seen=Array.isArray(r.seen)?[2,3,4,5].filter(n=>r.seen.indexOf(n)>=0):null;
-    return {v:1,ts:num(r.ts),best:num(r.best),herb,daily,streak,run:obj(r.run)?clone(r.run):null,mode:r.mode==='daily'?'daily':'free',tut:!!r.tut,seen};
+    return {v:1,ts:num(r.ts),best:num(r.best),herb,daily,streak,run:obj(r.run)?clone(r.run):null,mode:r.mode==='daily'?'daily':'free',tut:!!r.tut,seen,hist:histNorm(r.hist)};
+  }
+  /* дата не только записана как дата, но и есть в календаре: «2026-19-99» в историю не попадает */
+  const realDate=s=>{if(!isDate(s))return false;const d=new Date(s+'T12:00:00Z');return !isNaN(d)&&d.toISOString().slice(0,10)===s;};
+  /* история семени дня: пары «дата, счёт» по возрастанию даты, не больше HIST_MAX последних; у одной даты остаётся больший счёт */
+  const HIST_MAX=14;
+  function histNorm(list){
+    const m=new Map();
+    if(Array.isArray(list))list.forEach(p=>{if(Array.isArray(p)&&realDate(p[0])){const v=num(p[1]);if(!m.has(p[0])||m.get(p[0])<v)m.set(p[0],v);}});
+    return [...m.keys()].sort().slice(-HIST_MAX).map(d=>[d,m.get(d)]);
+  }
+  const histAdd=(list,date,score)=>histNorm((Array.isArray(list)?list:[]).concat([[date,score]]));
+  /* дата со сдвигом на k дней; считается в полдень по Гринвичу, чтобы перевод часов не сдвигал день */
+  const dayShift=(s,k)=>{const d=new Date(s+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+k);return d.toISOString().slice(0,10);};
+  /* семь дней до today включительно: счёт сыгранного дня или null, день недели 0 (вс) … 6 (сб) */
+  function week(list,today){
+    const m=new Map(histNorm(list)),out=[];
+    for(let k=-6;k<=0;k++){const d=dayShift(today,k);out.push({date:d,score:m.has(d)?m.get(d):null,dow:new Date(d+'T12:00:00Z').getUTCDay()});}
+    return out;
   }
   /* местная и облачная копии сливаются по частям: рекорд больший, гербарий объединяется, серия и семя по дате, забег от более свежей копии */
   function mergeSaves(local,cloud,okRun){
@@ -249,7 +263,7 @@ const PURE=(()=>{
       else daily=fresh.daily;
     }
     const seen=a.seen||b.seen?[2,3,4,5].filter(n=>(a.seen||[]).indexOf(n)>=0||(b.seen||[]).indexOf(n)>=0):null;
-    return {v:1,ts:Math.max(a.ts,b.ts),best:Math.max(a.best,b.best),herb,daily,streak,run:runOf.run,mode:runOf.mode,tut:a.tut||b.tut,seen};
+    return {v:1,ts:Math.max(a.ts,b.ts),best:Math.max(a.best,b.best),herb,daily,streak,run:runOf.run,mode:runOf.mode,tut:a.tut||b.tut,seen,hist:histNorm(a.hist.concat(b.hist))};
   }
   /* реклама между забегами: не чаще раза в три минуты. Лейка за ролик: не больше двух за забег; после двух отказов подряд предложение скрыто до конца сеанса */
   const AD_GAP=180000,AD_CANS=2,AD_FAILS=2;
@@ -317,7 +331,46 @@ const PURE=(()=>{
     return {s,top,bot,gap,left,y:(gap-top)*s,x0:-left/s,x1:390+left/s,y0:top-gap,y1:844-bot+gap};
   }
   /* «поделиться»: только текст результата. Адреса страницы в нём нет: внешние ссылки площадка запрещает */
-  const shareText=r=>(r.daily?`Оранжерея, семя дня ${r.date}: ${r.score} очков`:`Мой сад в «Оранжерее»: ${r.score} очков`)+(r.lotus?', лотосов '+r.lotus:'')+'.';
+  /* склонение по числу: формы для 1, 2 и 5 */
+  const plural=(n,f)=>{n=Math.abs(Math.floor(+n)||0);const a=n%10,b=n%100;return f[a===1&&b!==11?0:a>=2&&a<=4&&(b<10||b>=20)?1:2];};
+  const ptsWord=n=>plural(n,['очко','очка','очков']);
+  /* счёт приходит уже записанным («1 240»); число для склонения берётся из его цифр */
+  const shareText=r=>{const pts=r.score+' '+ptsWord(String(r.score).replace(/\D/g,''));
+    return (r.daily?`Оранжерея, семя дня ${r.date}: ${pts}`:`Мой сад в «Оранжерее»: ${pts}`)+(r.lotus?', лотосов '+r.lotus:'')+'.';};
+  /* медали семени дня: 1 бронза, 2 серебро, 3 золото. Пороги подобраны по замеру ступеней, людьми не проверены */
+  const MEDALS=[300,600,1000],MEDAL_NAMES=['бронза','серебро','золото'];
+  const medalOf=score=>{const v=num(score);let m=0;MEDALS.forEach((t,i)=>{if(v>=t)m=i+1;});return m;};
+  const medalNext=score=>{const m=medalOf(score);return m<MEDALS.length?{n:m+1,at:MEDALS[m],left:MEDALS[m]-num(score)}:null;};
+  /* строка рекорда на карточке конца забега. prev — рекорд до этого забега.
+     new: рекорд побит; tie: повторён; near: не хватило не больше четверти рекорда; plain: просто рекорд; none: рекорда ещё нет */
+  function recLine(score,prev){
+    score=num(score);prev=num(prev);
+    if(score>prev)return {kind:'new',prev};
+    if(!prev)return {kind:'none'};
+    if(score===prev)return {kind:'tie',prev};
+    const gap=prev-score;
+    return gap*4<=prev?{kind:'near',gap,prev}:{kind:'plain',prev};
+  }
+  /* строка «что дальше»: до следующей ступени не хватило не больше трети её длины — ступень; иначе ближайшая ненайденная запись гербария (missing) */
+  function nextLine(score,missing){
+    const n=stageOf(score),sp=stageSpan(score);
+    if(sp.to){const gap=sp.to-num(score);if(gap*3<=sp.to-sp.from)return {kind:'stage',n:n+1,gap};}
+    return missing?{kind:'herb',key:missing}:null;
+  }
+  /* напоминание о семени дня при запуске, раз в день: card — открыть карточку, toast — только подпись (идёт недоигранный забег), null — молчать */
+  function nudge(s){
+    if(!s.tut||!s.played||s.done||s.shown||s.inDaily)return null;
+    return s.hasRun?'toast':'card';
+  }
+  /* ссылка «добавить на рабочий стол»: площадка разрешает, ярлыка ещё нет, после отказа прошло не меньше SC_WAIT дней (days: сколько прошло, null — отказа не было) */
+  const SC_WAIT=7;
+  const shortcutOffer=s=>!!s.can&&!s.tut&&!s.done&&(s.days===null||s.days===undefined||s.days>=SC_WAIT);
+  /* сколько осталось до полуночи, словами: «9 ч», «40 мин» */
+  function leftText(h,m){
+    const left=Math.max(1,24*60-(num(h)*60+num(m)));
+    if(left>=60){const n=Math.round(left/60);return n+' ч';}
+    return left+' мин';
+  }
   /* запись более новой версии формата: её оставила более новая сборка игры, старой сборке её нельзя ни читать, ни затирать */
   const foreign=r=>obj(r)&&typeof r.v==='number'&&r.v>1;
   /* группа: соседние по сторонам растения одного вида и стадии; цветы (стадия 3) собираются в группу любых видов, из них растёт лотос */
@@ -353,7 +406,7 @@ const PURE=(()=>{
       if(!best||n>best.n||(n===best.n&&t.st>best.st))best={n,sp:t.sp,st:t.st};});
     return best?(best.st===4?{sp:'w',st:4,v:'w'}:{sp:best.sp,st:best.st}):{sp:'r',st:1};
   }
-  return {mergeSaves,foreign,adGate,canOffer,AD_GAP,AD_CANS,AD_FAILS,fit,shareText,SHOVEL_MAX,SHOVEL_CHAIN,earnsShovel,shovelsOf,digsNeeded,rescue,adOpen,adTool,canUndo,STAGES,stageOf,stageSpan,stageEvents,stageNew,stageWeeds,stageGoals,stageBig,goalPool,groupOf,plan,wild};
+  return {histNorm,histAdd,week,dayShift,SC_WAIT,shortcutOffer,plural,ptsWord,MEDALS,MEDAL_NAMES,medalOf,medalNext,recLine,nextLine,nudge,leftText,mergeSaves,foreign,adGate,canOffer,AD_GAP,AD_CANS,AD_FAILS,fit,shareText,SHOVEL_MAX,SHOVEL_CHAIN,earnsShovel,shovelsOf,digsNeeded,rescue,adOpen,adTool,canUndo,STAGES,stageOf,stageSpan,stageEvents,stageNew,stageWeeds,stageGoals,stageBig,goalPool,groupOf,plan,wild};
 })();
 /*</pure>*/
 /* хранилище данных игрока: память и зеркало в localStorage. Если localStorage недоступен, игра живёт на памяти и облаке */
@@ -615,8 +668,8 @@ function toolBoxes(){
   const y=desktop?272:606+LROW,h=desktop?36:38,x=desktop?409:21,wide=desktop?152:172;
   if(tut)return {can:{x,y,w:desktop?152:104,h},shovel:null,undo:null};
   if(dig)return {can:null,shovel:{x,y,w:wide,h},undo:null};
-  /* на телефоне третьей в ряду стоит круглая кнопка отмены; на десктопе отмена живёт в левой панели, под целями */
-  return desktop?{can:{x,y,w:72,h},shovel:{x:489,y,w:72,h},undo:null}:{can:{x,y,w:88,h},shovel:{x:115,y,w:62,h},undo:{x:183,y,w:38,h}};
+  /* на телефоне третьей в ряду стоит плашка отмены со значком и словом; на десктопе отмена живёт в левой панели, внизу */
+  return desktop?{can:{x,y,w:72,h},shovel:{x:489,y,w:72,h},undo:null}:{can:{x,y,w:88,h},shovel:{x:115,y,w:62,h},undo:{x:183,y,w:92,h}};
 }
 const canBox=()=>{const b=toolBoxes();return b.can||b.shovel;};
 /* карточка, которая в срезанном окне оказалась бы выше видимой области, опускается под верхний край */
@@ -626,12 +679,14 @@ function cardPosition(y,h){
   return `translate(195,390) scale(${scale}) translate(-195,${-y-h/2})`;
 }
 /* верхняя панель опускается на срез; в обучении, когда на её месте стоит подсказка, она прячется */
+let hudHid=false;
 function placeHud(){
   game.classList.toggle('tut-active',!!tut);
+  hudHid=!desktop&&!!tut&&LAY.top>26;
   for(const id of ['hud','hud2']){
     const group=$(id);
     group.setAttribute('transform',`translate(0,${desktop?0:f1(LAY.top)})`);
-    group.style.display=!desktop&&tut&&LAY.top>26?'none':'';
+    group.style.display=hudHid?'none':'';
   }
   const c=$('cardg');if(c)c.setAttribute('transform',cardPosition(+c.dataset.y,+c.dataset.h));
 }
@@ -659,7 +714,7 @@ function fitView(){
     }else{
       $('menu-can').replaceChildren();
       $('plants').before(trayG);
-      $('help').before(labelG);
+      $('hud2').before(labelG);
     }
   }
   if(desktop){
@@ -678,11 +733,13 @@ function fitView(){
   VIEW={x0:f.x0,x1:f.x1,y0:f.y0,y1:f.y1,top:f.top,big:-f.x0>=24};
   /* листья переднего плана стоят на 16 единиц ниже, чем нарисованы: лоток опущен, и они не должны закрывать фигуры. В высоком окне они опускаются ещё, к нижнему краю окна */
   leafDy=(f.gap+16)*f.s;
+  const hidWas=hudHid;
   placeHud();
+  if(wasDesktop===desktop&&tut&&tray&&hidWas!==hudHid)renderLabel();
   if(wasDesktop!==desktop&&tray){
     if(pend){clearTimeout(pend.timer);pend=null;}
     if(drag)endDrag(false);
-    renderTray();renderGoals();renderLabel();renderTut();
+    renderTray();renderGoals();renderLabel();renderSeed();renderTut();
   }else if(tut&&previousMenuOffset!==rightMenuOffset)renderTut();
   const key=[VIEW.big,Math.round(f.x0/70),Math.round(f.y0/40),Math.round(f.top/10)].join('|'),changed=key!==viewKey;
   viewKey=key;
@@ -704,11 +761,20 @@ function setTheme(id,fade){
   ORDER.forEach(t=>stage.classList.toggle('t-'+t,t===id));stage.classList.toggle('lite',lite);
   const s=scene(THEMES[id],VIEW);sceneOn=true;
   $('bg0').innerHTML=s.l0;$('bg1').innerHTML=s.l1;$('fg').innerHTML=s.fg;$('fgl').innerHTML=s.fgl;
-  document.querySelectorAll('[data-theme]').forEach(el=>el.querySelector('.ring').setAttribute('style',`fill:none;stroke:var(--ink-top);stroke-width:1.4;opacity:${el.dataset.theme===id?.95:0}`));
   applyLevel();lights();SND.retheme();
 }
-function themeByClock(){
-  const h=location.hash.replace('#','');if(THEMES[h])return h;
+/* выбор времени суток: auto — по часам (так по умолчанию), иначе одно из четырёх. Хранится на устройстве. Адрес с #dawn и подобными сильнее */
+let themePref='auto';
+function setThemePref(id){
+  themePref=THEMES[id]?id:'auto';
+  try{localStorage.setItem('orangery-theme',themePref);}catch(e){}
+  manual=themePref!=='auto';
+  const t=manual?themePref:themeByClock(true);
+  if(t!==themeId)setTheme(t,true);
+}
+function themeByClock(clock){
+  const h=location.hash.replace('#','');if(!clock&&THEMES[h])return h;
+  if(!clock&&themePref!=='auto')return themePref;
   const t=new Date().getHours();return t>=5&&t<9?'dawn':t>=9&&t<17?'day':t>=17&&t<21?'dusk':'night';
 }
 
@@ -732,19 +798,16 @@ stat+=`<g class="desk-only" aria-hidden="true" pointer-events="none">
   </g>
   </g>`;
 stat+='<g id="hud"><g id="best-chip">'+chip(21)+`<text id="best" x="73" y="73" text-anchor="middle" style="font-size:14px;font-weight:500;${fill('ink-top')}">рекорд 0</text></g>
-  <g id="restart" class="btn" role="button" tabindex="0" aria-label="Начать забег заново">${chip(265)}<text id="restart-t" x="317" y="73" text-anchor="middle" style="font-size:14px;font-weight:500;${fill('ink-top')}">заново</text></g>
+  <g id="restart" class="btn" role="button" tabindex="0" aria-label="Выйти из семени дня в свободную игру" style="display:none">${chip(265)}<text id="restart-t" x="317" y="73" text-anchor="middle" style="font-size:14px;font-weight:500;${fill('ink-top')}">выйти</text></g>
   <g id="score-group" style="filter:url(#g-tsh)"><g id="stage-line" class="fxp"><text id="score-cap" x="195" y="58" text-anchor="middle" style="font-size:12px;${fill('muted-top')}">очки</text><g id="stage-bar"></g></g>
   <text id="score" class="fxp" x="195" y="90" text-anchor="middle" style="font-size:33px;font-weight:500;${fill('ink-top')}">0</text></g>
-  </g><g id="label" transform="translate(0,${LROW})"></g>
-  <g id="help" class="btn" role="button" tabindex="0" aria-label="Правила игры" transform="translate(0,${LROW})"><rect x="289" y="603" width="80" height="44" style="fill:transparent"/><rect class="ring" x="295" y="609" width="74" height="32" rx="16" style="${fill('card')};stroke:var(--card-line);stroke-width:1"/><text x="332" y="630" text-anchor="middle" style="font-size:13.5px;font-weight:500;${fill('ink-low')}">правила</text></g>`;
+  </g><g id="label" transform="translate(0,${LROW})"></g>`;
 stat+=`<g id="hud2"><g id="seed" class="btn" role="button" tabindex="0" aria-label="Семя дня"><rect x="21" y="7" width="104" height="40" style="fill:transparent"/><g id="seed-c"></g></g>`;
-/* переключатель времени суток: четыре кружка на одной плашке между «семя дня» (до 125) и гербарием (от 304), зазоры по 29.5 */
-stat+=`<g id="theme-picker"><rect x="154.5" y="12" width="120" height="30" rx="15" style="${fill('chip')};stroke:var(--chip-line);stroke-width:1"/>`;
-ORDER.forEach((id,i)=>{const x=169.5+i*30;
-  stat+=`<g class="btn" role="button" tabindex="0" data-theme="${id}" aria-label="Время суток: ${({dawn:'рассвет',day:'день',dusk:'закат',night:'ночь'})[id]}"><rect x="${x-15}" y="5" width="30" height="44" style="fill:transparent"/><circle cx="${x}" cy="27" r="5.5" class="sw-${id}"/><circle class="ring" cx="${x}" cy="27" r="9"/></g>`;});
-stat+='</g>';
 stat+=`<g id="herb" class="btn" role="button" tabindex="0" aria-label="Гербарий"><rect x="295" y="5" width="40" height="44" style="fill:transparent"/><circle class="ring" cx="318" cy="27" r="14" style="${fill('chip')};stroke:var(--chip-line);stroke-width:1"/><path d="M312.4,33 C311.6,25.4 316,20.6 324.4,20.4 C324.6,28 320.4,33.4 312.4,33Z M312.4,33 L320.4,24.6" style="fill:none;stroke:var(--ink-top);stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round"/><circle id="herb-dot" cx="328.5" cy="17" r="3.6" style="${fill('gold-ui')};display:none"/></g>`;
-stat+=`<g id="snd" class="btn" role="button" tabindex="0" aria-label="Звук"><rect x="335" y="5" width="40" height="44" style="fill:transparent"/><circle class="ring" cx="352" cy="27" r="14" style="${fill('chip')};stroke:var(--chip-line);stroke-width:1"/><g id="snd-i"></g></g>`;
+/* шестерёнка: кольцо с восемью зубцами. За ней звук, время суток, графика, правила, обучение и «заново» */
+const GEAR=(()=>{let t='';for(let k=0;k<8;k++){const a=k*Math.PI/4,c=Math.cos(a),n=Math.sin(a);t+=`M${f1(352+c*6.3)},${f1(27+n*6.3)} L${f1(352+c*8.5)},${f1(27+n*8.5)} `;}
+  return `<circle cx="352" cy="27" r="5.1" style="fill:none;stroke:var(--ink-top);stroke-width:2.5"/><path d="${t}" style="fill:none;stroke:var(--ink-top);stroke-width:2.7;stroke-linecap:butt"/>`;})();
+stat+=`<g id="gear" class="btn" role="button" tabindex="0" aria-label="Настройки"><rect x="335" y="5" width="40" height="44" style="fill:transparent"/><circle class="ring" cx="352" cy="27" r="14" style="${fill('chip')};stroke:var(--chip-line);stroke-width:1"/>${GEAR}</g>`;
 stat+=`</g><g id="right-menu" class="desk-only" role="group" aria-label="Выбор фигур">
   <rect id="desk-right" class="desk-panel" x="393" y="256" width="184" height="348" rx="24" pointer-events="none"/>
   <g id="menu-can"></g></g>
@@ -840,9 +903,9 @@ const buzz=v=>{try{if(SND.mode&&navigator.vibrate&&(!navigator.userActivation||n
 
 /* ---------- звук: всё синтезируется на месте, файлов нет ---------- */
 const SND=(()=>{
-  /* два состояния: 2 звук и музыка, 0 тишина. Прежний средний режим «только звуки» (1) в сохранённых настройках читается как включённый звук */
+  /* три положения: 2 звук и музыка, 1 звуки без музыки, 0 тишина. Выбираются в настройках */
   let ac=null,B=null,mode=2,musT=0,nextT=0,stepN=0,bed=null;
-  try{const m=localStorage.getItem('orangery-snd2');if(m!==null)mode=+m>0?2:0;}catch(e){}
+  try{const m=localStorage.getItem('orangery-snd2');if(m!==null)mode=+m===1?1:+m>0?2:0;}catch(e){}
   const hz=m=>440*Math.pow(2,(m-69)/12);
   /* пентатоника от до первой октавы: любые её ноты согласны со всеми аккордами фона */
   const PENTA=[0,2,4,7,9],note=n=>60+PENTA[((n%5)+5)%5]+12*Math.floor(n/5);
@@ -950,7 +1013,7 @@ const SND=(()=>{
     unlock(){if(ensure()&&ac.state==='running'&&!musT)wake();},
     /* сменилось время суток: звук переходит к новому за пару секунд */
     retheme(){if(!B)return;try{const tn=toneOf(themeId),t=B.c.currentTime;B.tone.frequency.setTargetAtTime(tn.f,t,.8);B.padf.frequency.setTargetAtTime(tn.pad,t,.8);B.out.gain.setTargetAtTime(tn.g,t,.8);}catch(e){}},
-    toggle(){mode=mode?0:2;try{localStorage.setItem('orangery-snd2',String(mode));}catch(e){}
+    set(m){mode=m===1?1:m?2:0;try{localStorage.setItem('orangery-snd2',String(mode));}catch(e){}
       if(!mode){clearInterval(musT);musT=0;if(ac)ac.suspend().catch(()=>{});}
       else if(ensure()&&ac.state==='running')wake();
       return mode;},
@@ -1066,6 +1129,15 @@ const PF=(()=>{
     copy(text){
       if(!y||!y.clipboard||typeof y.clipboard.writeText!=='function')return null;
       try{return Promise.resolve(y.clipboard.writeText(text)).then(()=>true,()=>false);}catch(e){return null;}
+    },
+    /* ярлык игры на рабочем столе или домашнем экране: можно ли предложить и само предложение. Оба всегда завершаются; без площадки — false */
+    shortcutCan(){
+      if(!y||!y.shortcut||typeof y.shortcut.canShowPrompt!=='function')return Promise.resolve(false);
+      try{return Promise.resolve(y.shortcut.canShowPrompt()).then(r=>!!(r&&r.canShow),()=>false);}catch(e){return Promise.resolve(false);}
+    },
+    shortcutShow(){
+      if(!y||!y.shortcut||typeof y.shortcut.showPrompt!=='function')return Promise.resolve(false);
+      try{return Promise.resolve(y.shortcut.showPrompt()).then(r=>!!(r&&r.outcome==='accepted'),()=>false);}catch(e){return Promise.resolve(false);}
     }
   };
   return api;
@@ -1079,7 +1151,7 @@ let booted=false,paused=false;const pauseWhy={};
 /* реклама: adCans сколько леек за ролик взято в этом забеге, adFails отказы ролика подряд, lastAdAt когда был последний показ между забегами */
 let adCans=0,adFails=0,lastAdAt=0,adWait=false,adKind=null;
 /* acted: игрок сделал в этом сеансе хоть что-то, что меняет забег (ход, замена лейкой, новый забег, вход в семя дня, обучение) */
-let acted=false;const ACTS=['again','giveup','dplay','free','begin','retut','skip','restart','adcan','adno'];
+let acted=false;const ACTS=['again','giveup','dplay','free','begin','skip','restart','dexit','adcan','adno'];
 const adState=()=>({on:PF.on,tut:!!tut,mode,adCans,fails:adFails,lastAdAt,hasEmpty:!!grid&&grid.some(t=>!t)});
 /* переход между забегами: сначала реклама, если ей пора, потом следующий забег. Отказ площадки ничего не задерживает */
 async function between(next){
@@ -1195,8 +1267,26 @@ function setScore(v,bump){
   const put=x=>{shown=x;const t=fmt(x);el.textContent=t;el.style.fontSize=(desktop&&t.length>7?33*7/t.length:33).toFixed(1)+'px';};
   if(steps===1)put(v);else cntT=setInterval(()=>{n++;put(Math.round(from+(v-from)*n/steps));if(n>=steps)clearInterval(cntT);},32);
   setLevel();renderStage();goalBump('score',v);
+  if(mode==='daily'){
+    const m=PURE.medalOf(v);
+    if(m>medalAt&&!over&&booted){toast(MEDAL_ONE[m-1]+' взят'+(m===1?'а':'о'));SND.play('level');}
+    medalAt=m;setBest();
+  }
 }
-function setBest(){$('best').textContent=mode==='daily'?'серия '+curStreak():'рекорд '+fmt(best);}
+/* какая медаль семени дня уже взята в этом забеге: подпись о новой медали показывается один раз */
+let medalAt=0;
+function setBest(){
+  const inD=mode==='daily',nx=inD&&PURE.medalNext(score);
+  /* в семени дня плашка считает, сколько осталось до ближайшей медали */
+  const t=$('best');
+  t.textContent=inD?(nx?'до '+MEDAL_GEN[nx.n-1]+' '+fmt(nx.left):'золото взято'):'рекорд '+fmt(best);
+  $('best-chip').style.display=inD||best>0?'':'none';
+  /* плашка растягивается по подписи: «рекорд 12 500» и «до серебра 240» шире обычных 104 */
+  let tl=0;try{tl=t.getComputedTextLength();}catch(e){}
+  if(!tl)tl=t.textContent.length*7.4;
+  const w=desktop?104:Math.max(104,Math.ceil(tl)+26);
+  t.setAttribute('x',f1(21+w/2));$('best-chip').querySelector('.ring').setAttribute('width',w);
+}
 /* очки взлетают над цветком и улетают в счётчик */
 function flyScore(i,text){
   const x=mx(i),y=my(i)-20,t=document.createElementNS(NS,'text');
@@ -1405,9 +1495,9 @@ async function place(k,p,c,r){
 /* конец забега: сад засыпает, потом появляется его снимок */
 async function gameOver(){
   over=true;modal=null;swap=false;dig=false;renderDig();stuck=false;undoRec=null;mood();renderLabel();syncPlay();
-  const id=runId,isDaily=mode==='daily',rec=!isDaily&&score>best;
+  const id=runId,isDaily=mode==='daily',prev=best,rec=!isDaily&&score>best;
   if(rec){best=score;store('orangery-best',String(best));setBest();}
-  finishRun();
+  finishRun();scCheck();
   SND.play('over');
   if(!RM){let n=0;for(let i=0;i<25;i++){const el=holders[i].firstChild;if(el)el.animate([{opacity:1,transform:'scale(1)'},{opacity:.55,transform:'scale(.96,.9)'}],{duration:360,delay:n++*28,easing:'ease-in-out',fill:'forwards'});}}
   await wait(900);
@@ -1415,19 +1505,59 @@ async function gameOver(){
   let photo='';
   for(let i=0;i<25;i++){const x=95+(i%5)*40,y=225+((i/5)|0)*40,t=grid[i];
     photo+=t?`<g transform="translate(${x},${y}) scale(.6)">${cellArt(t)}</g>`:`<circle cx="${x+18.6}" cy="${y+18.6}" r="1.2" style="${fill('cell-dot')}"/>`;}
-  const facts=[];if(stats.lotus)facts.push('лотосов '+stats.lotus);if(stats.combo>1)facts.push('цепочка ×'+stats.combo);facts.push('ходов '+stats.moves);
+  const facts=[];if(!isDaily)facts.push('ступень '+PURE.stageOf(score));if(stats.lotus)facts.push('лотосов '+stats.lotus);if(stats.combo>1)facts.push('цепочка ×'+stats.combo);facts.push('ходов '+stats.moves);
   const st=curStreak();
-  showCard('over',160,520,line(196,isDaily?19:21,'over-ink',isDaily?'Семя дня, '+dateRu(daily.date):'Ваш сад',600)
+  /* строки под снимком идут сверху вниз, у каждой свой шаг; кнопка и ссылки встают под последней */
+  let y=501,rows='';
+  const row=(size,tone,text,step,weight)=>{y+=step||21;rows+=line(y,size,tone,text,weight);};
+  if(isDaily){
+    const m=PURE.medalOf(score),nx=PURE.medalNext(score);
+    row(14,'gold',(m?MEDAL_ONE[m-1]:'')+(m&&nx?' · ':'')+(nx?'до '+MEDAL_GEN[nx.n-1]+' не хватило '+fmt(nx.left):''));
+    row(13.5,'over-ink','серия: '+st+' '+plural(st,['день','дня','дней']));
+    row(13,'over-muted',facts.join(', '));
+    row(13,'over-muted','новое семя через '+leftNow());
+  }else{
+    const r=PURE.recLine(score,prev),nx=PURE.nextLine(score,herbNext());
+    if(r.kind!=='none')row(14,r.kind==='plain'?'over-muted':'gold',r.kind==='new'?'новый рекорд'+(r.prev?' · прежний '+fmt(r.prev):''):r.kind==='tie'?'рекорд повторён':r.kind==='near'?'до рекорда не хватило '+fmt(r.gap):'рекорд '+fmt(r.prev));
+    row(13,'over-muted',facts.join(', '));
+    if(nx&&nx.kind==='stage')row(13.5,'over-ink','до ступени '+nx.n+' не хватило '+fmt(nx.gap),24);
+    else if(nx){row(13.5,'over-ink','не найден: '+HERB[nx.key].name,24);row(13,'over-muted','как получить: '+HERB[nx.key].hint,19);}
+  }
+  /* под главной кнопкой до двух ссылок: семя дня, если оно сегодня не сыграно; ярлык, если площадка его разрешает; иначе «поделиться» */
+  const links=[];
+  if(!isDaily&&!daily.done)links.push(['dgo','Сыграть семя дня','сыграть семя дня'+(st?' · серия '+st:''),'gold']);
+  if(scOffer())links.push(['sc','Добавить игру на рабочий стол','добавить игру на рабочий стол','over-ink']);
+  if(links.length<2)links.push(['share','Поделиться результатом','поделиться результатом']);
+  const by=y+18;
+  const html=line(196,isDaily?19:21,'over-ink',isDaily?'Семя дня, '+dateRu(daily.date):'Ваш сад',600)
     +`<g transform="rotate(-2.2 195 356)"><g id="polaroid" class="fxp"><rect x="80" y="210" width="230" height="282" rx="9" style="${fill('over-ink')}"/><rect x="91" y="221" width="208" height="208" rx="5" style="fill:${u('soil')}"/><g clip-path="url(#photo)">${photo}</g>
-      <text x="195" y="468" text-anchor="middle" style="font-size:23px;font-weight:600;${fill('dark')}">${fmt(score)} очков</text></g></g>`
-    +(isDaily?line(522,14,'gold','серия: '+st+' '+plural(st,['день','дня','дней'])):line(522,14,rec?'gold':'over-muted',rec?'новый рекорд':'рекорд '+fmt(best)))
-    +line(543,13,'over-muted',facts.join(', '))
-    +(isDaily?button('share',560,'Поделиться','Поделиться результатом')+linkBtn('free',645,'Вернуться в свободную игру','в свободную игру')
-             :button('again',560,'Ещё раз','Сыграть ещё раз')+linkBtn('share',645,'Поделиться результатом','поделиться результатом')));
+      <text x="195" y="468" text-anchor="middle" style="font-size:23px;font-weight:600;${fill('dark')}">${fmt(score)} ${PURE.ptsWord(score)}</text></g></g>`
+    +rows+(isDaily?button('free',by,'Играть дальше','Вернуться в свободную игру'):button('again',by,'Ещё раз','Сыграть ещё раз'))
+    +links.map((l,i)=>linkBtn(l[0],by+86+i*42,l[1],l[2],l[3])).join('');
+  overCard={y:160,h:by+86+(links.length-1)*42+26-160,html};
+  showCard('over',overCard.y,overCard.h,html);
   modal=null;
   const ph=$('polaroid');if(ph&&!RM)ph.animate([{transform:'translateY(-26px) scale(1.07)',opacity:0},{transform:'translateY(0) scale(1)',opacity:1}],{duration:440,delay:120,easing:'cubic-bezier(.3,1.3,.5,1)',fill:'backwards'});
 }
-const linkBtn=(id,y,label,text)=>`<g id="${id}" class="btn" role="button" tabindex="0" aria-label="${label}"><rect class="ring" x="60" y="${y-27}" width="270" height="44" rx="22" style="fill:transparent"/><text class="link" x="195" y="${y}" text-anchor="middle" style="${fill('over-muted')}">${text}</text></g>`;
+const linkBtn=(id,y,label,text,tone)=>`<g id="${id}" class="btn" role="button" tabindex="0" aria-label="${label}"><rect class="ring" x="60" y="${y-26}" width="270" height="42" rx="21" style="fill:transparent"/><text class="link" x="195" y="${y}" text-anchor="middle" style="${fill(tone||'over-muted')}">${text}</text></g>`;
+/* карточка конца забега запоминается: карточка семени дня, открытая с неё и закрытая без игры, возвращает её на место */
+let overCard=null;
+function shut(){
+  if(over&&overCard&&modal==='daily'){showCard('over',overCard.y,overCard.h,overCard.html,true);modal=null;}
+  else closeCard();
+}
+const MEDAL_ONE=['бронза','серебро','золото'],MEDAL_GEN=['бронзы','серебра','золота'];
+/* ближайшая ненайденная запись гербария: сначала то, что растёт с первых ходов, потом редкое, в конце третий вид */
+const HNEXT=['r1','r2','y1','y2','r3','y3','r3d','y3d','w4','w4r','w4y','w4k','b1','b2','b3','b3d','w4b'];
+const herbNext=()=>HNEXT.find(k=>!herb.c[k])||null;
+const leftNow=()=>{const d=new Date();return PURE.leftText(d.getHours(),d.getMinutes());};
+/* ярлык площадки: можно ли его предложить, спрашивается при запуске и в конце каждого забега */
+let scCan=false,scBusy=false;
+function scCheck(){PF.shortcutCan().then(v=>{scCan=v;});}
+function scOffer(){
+  const st=readJ('orangery-sc')||{};
+  return PURE.shortcutOffer({can:scCan,tut:!!tut,done:!!st.done,days:typeof st.no==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(st.no)?dayDiff(st.no,today()):null});
+}
 function share(el){
   const d=(modal==='daily'||mode==='daily')&&daily.result;
   const text=d?PURE.shareText({daily:true,date:dateRu(daily.date),score:fmt(d.score),lotus:d.lotus}):PURE.shareText({daily:false,score:fmt(score),lotus:stats.lotus});
@@ -1607,12 +1737,12 @@ const store=(k,v)=>{put(k,v);if(quiet)return;LS.set('orangery-ts',String(Date.no
 const readJ=k=>{try{return JSON.parse(LS.get(k)||'null');}catch(e){return null;}};
 /* запись игрока целиком: то, что уходит в облако и сливается с ним. Настройки устройства (звук, графика) сюда не входят */
 function localRec(){
-  return {v:1,ts:+LS.get('orangery-ts')||0,best:+LS.get('orangery-best')||0,herb:readJ('orangery-herb')||{c:{},n:[]},daily:readJ('orangery-daily'),streak:readJ('orangery-streak'),
+  return {v:1,ts:+LS.get('orangery-ts')||0,best:+LS.get('orangery-best')||0,herb:readJ('orangery-herb')||{c:{},n:[]},daily:readJ('orangery-daily'),streak:readJ('orangery-streak'),hist:readJ('orangery-dhist')||[],
     run:readJ('orangery-run'),mode:LS.get('orangery-mode')==='daily'?'daily':'free',tut:LS.get('orangery-tut')==='1',seen:readJ('orangery-stages')};
 }
 function applyRec(r){
   if(!r)return;
-  put('orangery-best',String(r.best));put('orangery-herb',r.herb);put('orangery-daily',r.daily);put('orangery-streak',r.streak);
+  put('orangery-best',String(r.best));put('orangery-herb',r.herb);put('orangery-daily',r.daily);put('orangery-streak',r.streak);put('orangery-dhist',r.hist||[]);
   put('orangery-run',r.run);put('orangery-mode',r.mode);put('orangery-tut',r.tut?'1':null);put('orangery-ts',String(r.ts));
   if(r.seen)put('orangery-stages',r.seen);
 }
@@ -1653,6 +1783,16 @@ function restore(){
     /* start() выше уже записал пустой свободный забег поверх сохранённого: возвращаем сохранённый на место */
     const d=savedRun&&loadRun(savedRun);if(d){store('orangery-run',savedRun);resume(d);}
     if(savedMode==='daily'&&!daily.done&&daily.run)startDaily();
+    /* раз в день игра сама напоминает о семени: на пустой грядке карточкой, поверх недоигранного забега только подписью */
+    const kind=PURE.nudge({tut:seen,played:best>0||!!streak.last,done:daily.done,shown:LS.get('orangery-dp')===today(),inDaily:mode==='daily',hasRun:!!(d&&d.stats&&d.stats.moves>0)});
+    if(kind)setTimeout(()=>{
+      /* отметка ставится, только когда напоминание и правда показано; запуск мог повториться после ответа облака */
+      if(mode!=='free'||daily.done||tut||LS.get('orangery-dp')===today())return;
+      const st=curStreak();
+      if(kind==='card'){if(modal||busy||drag||over||acted)return;dailyCard();}
+      else toast('семя дня ждёт'+(st?' · серия '+st:''));
+      put('orangery-dp',today());
+    },kind==='card'?700:1700);
   }
   quiet=q;
 }
@@ -1673,7 +1813,8 @@ function finishRun(){
   if(mode!=='daily'){store('orangery-run',null);PF.push(localRec,true);return;}
   daily.done=true;daily.run=null;daily.result={score,lotus:stats.lotus,moves:stats.moves,combo:stats.combo};
   if(streak.last!==daily.date)streak={last:daily.date,n:streak.last&&dayDiff(streak.last,daily.date)<=2?streak.n+1:1};
-  store('orangery-daily',daily);store('orangery-streak',streak);renderSeed();
+  hist=PURE.histAdd(hist,daily.date,score);
+  store('orangery-daily',daily);store('orangery-streak',streak);store('orangery-dhist',hist);renderSeed();
   PF.push(localRec,true);
 }
 /* сохранённое читается с проверкой: испорченная запись просто отбрасывается */
@@ -1700,7 +1841,7 @@ function loadRun(raw){
   }catch(e){return null;}
 }
 function clearUI(){
-  busy=false;over=false;modal=null;drag=null;swap=false;dig=false;digG.innerHTML='';stuck=false;undoRec=null;stageQueue=[];gv++;runId++;
+  busy=false;over=false;modal=null;drag=null;swap=false;dig=false;digG.innerHTML='';stuck=false;undoRec=null;overCard=null;stageQueue=[];gv++;runId++;
   overG.style.display='none';overG.innerHTML='';dragG.innerHTML='';fxG.innerHTML='';showPreview(null);
 }
 function resume(d,msg,still){
@@ -1715,24 +1856,31 @@ function resume(d,msg,still){
   /* уровень цветения ставится сразу: без фанфар и без подарочной лейки за уже пройденное */
   level=LEVELS.filter(v=>d.score>=v).length;applyLevel();
   for(let i=0;i<25;i++)renderCell(i);
-  setScore(d.score);renderTray(!still);mood();renderLabel();renderSeed();renderGoals();renderEvt();toast(msg||'забег продолжается');syncPlay();if(reseed)save();checkEnd();
+  medalAt=PURE.medalOf(d.score);setScore(d.score);renderTray(!still);mood();renderLabel();renderSeed();renderGoals();renderEvt();toast(msg||'забег продолжается');syncPlay();if(reseed)save();checkEnd();
 }
 function startRun(){
   clearUI();
   if(mode==='daily')rs=hashStr(daily.date);else rs=runSeed=newSeed();
-  dealt=0;grid=Array(25).fill(null);score=0;tray=[newPiece(),newPiece(),newPiece()];stats={moves:0,lotus:0,combo:0};cans=1;shovels=0;adCans=0;gTier={};gIssued=0;initGoals();ev={next:6,idx:0,bfly:null,gold:false,intro:''};renderEvt();
+  dealt=0;grid=Array(25).fill(null);score=0;tray=[newPiece(),newPiece(),newPiece()];stats={moves:0,lotus:0,combo:0};cans=giftCan()?2:1;shovels=0;adCans=0;gTier={};gIssued=0;initGoals();ev={next:6,idx:0,bfly:null,gold:false,intro:''};renderEvt();
   for(let i=0;i<25;i++)renderCell(i);
-  setScore(0);renderTray(true);mood();renderLabel();renderSeed();renderGoals();save();syncPlay();
+  medalAt=0;setScore(0);renderTray(true);mood();renderLabel();renderSeed();renderGoals();save();syncPlay();
 }
 function start(){mode='free';startRun();}
+/* лейка в подарок за ярлык: с ней начинается следующий свободный забег, который игрок запустил сам (не запуск игры и не слияние с облаком) */
+function giftCan(){
+  if(mode!=='free'||tut||!acted||LS.get('orangery-gift')!=='1')return false;
+  put('orangery-gift',null);setTimeout(()=>toast('лейка в подарок за ярлык'),500);
+  return true;
+}
 
 /* ---------- семя дня: одна и та же раздача для всех, одна попытка, серия дней ---------- */
 const MONTHS=['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
 const today=()=>{const d=new Date(),z=v=>String(v).padStart(2,'0');return d.getFullYear()+'-'+z(d.getMonth()+1)+'-'+z(d.getDate());};
 const dateRu=s=>{const p=s.split('-');return (+p[2])+' '+MONTHS[(+p[1]||1)-1];};
 const dayDiff=(a,b)=>Math.round((new Date(b+'T12:00:00')-new Date(a+'T12:00:00'))/864e5);
-const plural=(n,f)=>{const a=n%10,b=n%100;return f[a===1&&b!==11?0:a>=2&&a<=4&&(b<10||b>=20)?1:2];};
+const plural=PURE.plural;
 /* серия держится, если последний сыгранный день был сегодня, вчера или позавчера: один пропуск прощается */
+let hist=[];
 function curStreak(){if(!streak.last)return 0;const g=dayDiff(streak.last,today());return g>=0&&g<=2?streak.n:0;}
 function loadDaily(){
   try{
@@ -1740,6 +1888,9 @@ function loadDaily(){
     if(d&&/^\d{4}-\d{2}-\d{2}$/.test(d.date)){const r=d.result;daily={date:d.date,done:!!d.done,run:d.run||null,result:r&&typeof r==='object'?{score:num(r.score),lotus:num(r.lotus),moves:num(r.moves),combo:num(r.combo)}:null};}
     if(s&&/^\d{4}-\d{2}-\d{2}$/.test(s.last))streak={last:s.last,n:num(s.n)};
   }catch(e){}
+  /* история по дням; сыгранное сегодня семя из записи старой сборки попадает в неё при чтении */
+  hist=PURE.histNorm(readJ('orangery-dhist'));
+  if(daily.done&&daily.result)hist=PURE.histAdd(hist,daily.date,daily.result.score);
   rollDaily();
 }
 /* наступил новый день: вчерашнее семя уходит, недоигранная попытка сгорает */
@@ -1749,27 +1900,61 @@ function rollDaily(){
 }
 const seedArt=(x,y,k)=>`<g transform="translate(${x},${y}) scale(${k})"><g style="opacity:var(--glow)"><circle r="16" style="fill:${u('halo-y')};opacity:.7"/></g><path d="M0,9 C-7.5,6 -8,-3.5 0,-9.5 C8,-3.5 7.5,6 0,9Z" style="fill:${u('c-y')};stroke:var(--petal-rim);stroke-width:.7"/><path d="M-2.6,-3.6 Q-3.6,1 -2,5" style="fill:none;stroke:var(--white);stroke-width:1.3;stroke-linecap:round;opacity:.6"/><path d="M0,-9.5 C0,-13 2.5,-15.5 6.5,-16 C6.5,-12.5 4,-10 0,-9.5Z" style="fill:${u('leaf')};stroke:var(--edge);stroke-width:.7"/></g>`;
 function renderSeed(){
-  const inD=mode==='daily',fresh=!daily.done;
-  $('seed-c').innerHTML=`<rect class="ring" x="21" y="12" width="104" height="30" rx="15" style="${fill('chip')};stroke:var(--${fresh||inD?'gold-ui':'chip-line'});stroke-width:${inD?2:1.2}"/>${seedArt(38,28.5,.6)}<text x="84" y="32" text-anchor="middle" style="font-size:13px;font-weight:500;${fill('ink-top')}">${daily.done&&daily.result?'семя: '+fmt(daily.result.score):'семя дня'}</text>`;
-  $('seed').setAttribute('aria-label',daily.done?'Семя дня сыграно, посмотреть результат':'Семя дня: сыграть');
-  $('restart-t').textContent=inD?'выйти':'заново';$('restart').setAttribute('aria-label',inD?'Выйти из семени дня в свободную игру':'Начать забег заново');
+  const inD=mode==='daily',fresh=!daily.done,st=curStreak();
+  const text=(daily.done&&daily.result?'семя: '+fmt(daily.result.score):'семя дня')+(st?' · серия '+st:'');
+  const c=$('seed-c');
+  c.innerHTML=`<rect class="ring" x="21" y="12" width="104" height="30" rx="15" style="${fill('chip')};stroke:var(--${fresh||inD?'gold-ui':'chip-line'});stroke-width:${inD?2:1.2}"/><g id="seed-i"></g><text id="seed-t" y="32" style="font-size:13px;font-weight:500;${fill('ink-top')}">${text}</text>`;
+  /* плашка растягивается по подписи; на десктопе её ширина задана стилями, подпись со значком встаёт по центру */
+  const t=$('seed-t');let tl=0;try{tl=t.getComputedTextLength();}catch(e){}
+  if(!tl)tl=text.length*6.7;
+  if(desktop&&tl>142){t.style.fontSize=f1(13*142/tl)+'px';tl=142;}
+  const w=Math.max(104,Math.ceil(tl)+49),x0=desktop?70-(26+tl)/2:30;
+  t.setAttribute('x',f1(x0+22));$('seed-i').innerHTML=seedArt(f1(x0+8),28.5,.6);
+  c.firstChild.setAttribute('width',w);$('seed').firstElementChild.setAttribute('width',w);
+  $('seed').setAttribute('aria-label',(daily.done?'Семя дня сыграно, посмотреть результат':'Семя дня: сыграть')+(st?'. Серия: '+st+' '+plural(st,['день','дня','дней']):''));
+  /* «выйти» стоит справа от счёта только в семени дня; на десктопе выход живёт в левой панели */
+  $('restart').style.display=inD?'':'none';
   setBest();
+}
+/* семечко в полосе недели: цвет по медали, пропущенный день — пунктирный контур */
+const SEED_D='M0,9 C-7.5,6 -8,-3.5 0,-9.5 C8,-3.5 7.5,6 0,9Z';
+const DOW=['вс','пн','вт','ср','чт','пт','сб'],DOW_FULL=['воскресенье','понедельник','вторник','среда','четверг','пятница','суббота'];
+function weekStrip(y){
+  const w=PURE.week(hist,daily.date);let h='',say=[];
+  w.forEach((d,i)=>{
+    const x=60+i*45,now=i===6,got=d.score!==null,m=got?PURE.medalOf(d.score):0;
+    h+=(now?`<circle cx="${x}" cy="${y}" r="17" style="fill:var(--over-soil1);stroke:var(--${got?'over-line':'gold'});stroke-width:1.4"/>`:'')
+      +`<g transform="translate(${x},${y+.5})">`+(got?(m?`<path d="${SEED_D}" style="fill:var(--medal${m});stroke:var(--petal-rim);stroke-width:.8"/><path d="M-2.6,-3.6 Q-3.6,1 -2,5" style="fill:none;stroke:var(--white);stroke-width:1.2;stroke-linecap:round;opacity:.55"/>`
+          :`<path d="${SEED_D}" style="fill:var(--medal0);stroke:var(--over-ink);stroke-width:1.1"/>`)
+        :`<path d="${SEED_D}" style="fill:none;stroke:var(--over-muted);stroke-width:1;stroke-dasharray:2.4 3;opacity:.7"/>`)+'</g>'
+      +`<text x="${x}" y="${y+34}" text-anchor="middle" style="font-size:13px;${now?'font-weight:600;':''}${fill(now?'over-ink':'over-muted')}">${DOW[d.dow]}</text>`;
+    say.push(DOW_FULL[d.dow]+': '+(got?fmt(d.score)+' '+PURE.ptsWord(d.score)+(m?', '+MEDAL_ONE[m-1]:''):now?'ещё не сыграно':'пропуск'));
+  });
+  return `<g role="img" aria-label="Семь дней. ${say.join('; ')}">${h}</g>`;
 }
 function dailyCard(){
   rollDaily();
-  const st=curStreak(),sl=st?'серия: '+st+' '+plural(st,['день','дня','дней']):'',r=daily.result,going=mode==='daily'||!!daily.run;
-  let body;
+  const T=176,st=curStreak(),sl=st?'серия: '+st+' '+plural(st,['день','дня','дней']):'',r=daily.result,going=mode==='daily'||!!daily.run;
+  /* под полосой недели: серия держится на прощённом дне, иначе вчерашний результат */
+  const yd=PURE.week(hist,daily.date)[5],threat=!daily.done&&st>0&&dayDiff(streak.last,today())===2,ym=yd.score!==null?PURE.medalOf(yd.score):0;
+  const note=threat?line(T+211,13,'gold','вчера пропуск: сегодня серия ещё держится'):yd.score!==null?line(T+211,13,'over-muted','вчера: '+fmt(yd.score)+(ym?' · '+MEDAL_ONE[ym-1]:'')):'';
+  let body,h;
   if(daily.done&&r){
-    const facts=[];if(r.lotus)facts.push('лотосов '+r.lotus);if(r.combo>1)facts.push('цепочка ×'+r.combo);facts.push('ходов '+r.moves);
-    body=line(394,38,'over-ink',fmt(r.score),500)+line(418,13,'over-muted',facts.join(', '))+(sl?line(442,14,'gold',sl):'')+line(sl?462:446,13,'over-muted','новое семя будет завтра')
-      +button('share',478,'Поделиться','Поделиться результатом')+linkBtn('dclose',556,'Закрыть','закрыть');
+    const facts=[],m=PURE.medalOf(r.score),nx=PURE.medalNext(r.score);if(r.lotus)facts.push('лотосов '+r.lotus);if(r.combo>1)facts.push('цепочка ×'+r.combo);facts.push('ходов '+r.moves);
+    let y=T+282;const rows=[line(T+256,38,'over-ink',fmt(r.score),500),line(y,14,'gold',(m?MEDAL_ONE[m-1]:'')+(m&&nx?' · ':'')+(nx?'до '+MEDAL_GEN[nx.n-1]+' не хватило '+fmt(nx.left):''))];
+    rows.push(line(y+=22,13,'over-muted',facts.join(', ')));
+    if(sl)rows.push(line(y+=22,14,'over-ink',sl));
+    rows.push(line(y+=22,13,'over-muted','новое семя через '+leftNow()));
+    body=rows.join('')+button('dclose',y+20,'Закрыть','Закрыть')+linkBtn('share',y+105,'Поделиться результатом','поделиться результатом');h=y+129-T;
   }else{
-    body=(going?line(378,14.5,'over-ink','Попытка уже начата.')+line(400,14.5,'over-ink','Фигуры те же, что у всех.')
-               :line(378,14.5,'over-ink','Сегодня у всех игроков')+line(400,14.5,'over-ink','одни и те же фигуры.'))
-      +line(426,13.5,'over-muted','Попытка одна. Здесь всё открыто сразу.')+line(452,sl?14:13,sl?'gold':'over-muted',sl||'Играйте каждый день, чтобы росла серия.')
-      +button('dplay',478,going?'Продолжить':'Играть',going?'Продолжить семя дня':'Сыграть семя дня')+linkBtn('dclose',556,'Не сейчас','не сейчас');
+    body=(going?line(T+238,14.5,'over-ink','Попытка уже начата.')+line(T+260,14.5,'over-ink','Фигуры те же, что у всех.')
+               :line(T+238,14.5,'over-ink','Сегодня у всех игроков')+line(T+260,14.5,'over-ink','одни и те же фигуры.'))
+      +line(T+286,13.5,'over-muted','Попытка одна. Здесь всё открыто сразу.')
+      +line(T+310,sl?14:13,sl?'gold':'over-muted',sl||'Играйте каждый день, чтобы росла серия.')
+      +line(T+333,13,'over-muted','медали: '+PURE.MEDALS.map((v,i)=>MEDAL_ONE[i]+' '+fmt(v)).join(', '))
+      +button('dplay',T+352,going?'Продолжить':'Играть',going?'Продолжить семя дня':'Сыграть семя дня')+linkBtn('dclose',T+437,'Не сейчас','не сейчас');h=461;
   }
-  showCard('daily',226,354,seedArt(195,272,1.7)+line(322,21,'over-ink','Семя дня',600)+line(344,13,'over-muted',dateRu(daily.date))+body);
+  showCard('daily',T,h,seedArt(195,T+44,1.6)+line(T+94,21,'over-ink','Семя дня',600)+line(T+115,13,'over-muted',dateRu(daily.date))+weekStrip(T+150)+note+body);
 }
 function startDaily(){
   rollDaily();if(daily.done){dailyCard();return;}
@@ -1859,25 +2044,29 @@ function renderLabel(){
   /* отмена: стрелка назад. Пока отменять нечего, она приглушена */
   const undoIco=(x,cy,k)=>`<g transform="translate(${x},${cy})"><g class="uico fxp"${dim(undoRec)}><g transform="scale(${k})" style="fill:none;stroke:var(--ink-low);stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round"><path d="M-5.6,-2.6 H2.4 a4.9,4.9 0 0 1 0,9.8 H-2.6"/><path d="M-2.4,-6.2 L-6,-2.6 L-2.4,1"/></g></g></g>`;
   const undoAria='Отменить последнее действие'+(undoRec?'':'. Пока отменять нечего');
-  const undoChip=B.undo?plate('undo',B.undo,false,false,undoAria,'Отменить последнее действие',(x,cy,w)=>undoIco(x+w/2,cy-1.6,1.05)).replace('role="button"',`role="button" aria-disabled="${!undoRec}"`):'';
+  const undoChip=B.undo?plate('undo',B.undo,false,false,undoAria,'Отменить последнее действие',(x,cy,w)=>undoIco(x+19,cy-1.6,1.05)+`<text x="${x+33}" y="${cy+4.5}" style="font-size:13px;font-weight:500;${fill('ink-low')}${undoRec?'':';opacity:.42'}">отмена</text>`).replace('role="button"',`role="button" aria-disabled="${!undoRec}"`):'';
   const skip=x=>`<g id="skip" class="btn" role="button" tabindex="0" aria-label="Пропустить обучение"><rect class="ring" x="${x-10}" y="606" width="152" height="38" rx="19" style="fill:transparent"/><text class="link" x="${x}" y="630" style="${fill('muted-low')}">пропустить обучение</text></g>`;
   if(desktop){
     /* в левой панели между целями и кнопками: что сделать, если обучение или тупик; вопрос включённого инструмента — в его плашке */
     /* лейка видна и в обучении, чтобы в правой панели не было дыры; пока шаг её не просит, она приглушена и не нажимается */
     $('menu-can').innerHTML=tut&&!TUT[tut.n].can?`<g style="opacity:.4;pointer-events:none">${canChip}</g>`:canChip+shChip;
-    /* в обучении целей ещё нет: ссылка встаёт сразу под рекордом, иначе — между целями и кнопками */
-    const ly=tut?376:508;
-    /* та же строка несёт отмену хода. В тупике она делит строку со ссылкой «закончить», обе надписи короткие */
-    const lnk=(id,x,w,cap,aria,soft)=>`<g class="btn" id="${id}" role="button" tabindex="0"${soft?' aria-disabled="true"':''} aria-label="${aria}"><rect class="ring" x="${x}" y="${ly}" width="${w}" height="28" rx="14" style="fill:transparent"/><text class="link" x="${x+w/2}" y="${ly+18.5}" text-anchor="middle" style="font-size:13px;${fill('ink-top')}${soft?';opacity:.42':''}">${cap}</text></g>`;
-    labelG.innerHTML=tut?lnk('skip',-171,152,'пропустить обучение','Пропустить обучение')
-      :stuck?lnk('undo',-171,72,'отменить',undoAria,!undoRec)+lnk('giveup',-91,72,'закончить','Закончить забег')
-      :lnk('undo',-171,152,'отменить ход',undoAria,!undoRec);
+    /* в обучении целей ещё нет: ссылка «пропустить» встаёт сразу под рекордом. В игре нижний ряд панели занят плашками:
+       отмена во всю ширину; в тупике она делит ряд с «закончить», в семени дня — с «выйти». Тупик в семени дня: «выйти» уходит ссылкой над рядом */
+    const lnk=(id,y,cap,aria)=>`<g class="btn" id="${id}" role="button" tabindex="0" aria-label="${aria}"><rect class="ring" x="-171" y="${y}" width="152" height="28" rx="14" style="fill:transparent"/><text class="link" x="-95" y="${y+18.5}" text-anchor="middle" style="font-size:13px;${fill('ink-top')}">${cap}</text></g>`;
+    const pill=(id,x,w,cap,aria,soft)=>`<g class="btn" id="${id}" role="button" tabindex="0"${soft?' aria-disabled="true"':''} aria-label="${aria}"><rect class="ring" x="${x}" y="552" width="${w}" height="36" rx="18" style="${fill('chip')};stroke:var(--chip-line);stroke-width:1"/><text x="${x+w/2}" y="575" text-anchor="middle" style="font-size:14px;font-weight:500;${fill('ink-top')}${soft?';opacity:.42':''}">${cap}</text></g>`;
+    const inD=mode==='daily',exitAria='Выйти из семени дня в свободную игру';
+    labelG.innerHTML=tut?lnk('skip',376,'пропустить обучение','Пропустить обучение')
+      :stuck?pill('undo',-171,72,'отменить',undoAria,!undoRec)+pill('giveup',-91,72,'закончить','Закончить забег')+(inD?lnk('dexit',516,'выйти из семени дня',exitAria):'')
+      :inD?pill('undo',-171,72,'отменить',undoAria,!undoRec)+pill('dexit',-91,72,'выйти',exitAria)
+      :pill('undo',-171,152,'отменить ход',undoAria,!undoRec);
     return;
   }
-  if(tut){labelG.innerHTML=TUT[tut.n].can?canChip+skip(134):skip(24);return;}
-  /* между отменой и «правилами» остаётся 66 единиц: там ссылка тупика. Постоянной подсказки про поворот на телефоне нет: её место заняли инструменты */
+  /* верхняя панель в обучении спрятана: настройки (звук, правила) остаются под рукой справа в строке под грядкой */
+  const tgear=hudHid?`<g id="tgear" class="btn" role="button" tabindex="0" aria-label="Настройки"><rect x="328" y="603" width="44" height="44" style="fill:transparent"/><circle class="ring" cx="350" cy="625" r="16" style="${fill('card')};stroke:var(--card-line);stroke-width:1"/><g transform="translate(-2,598)">${GEAR.replace(/--ink-top/g,'--ink-low')}</g></g>`:'';
+  if(tut){labelG.innerHTML=(TUT[tut.n].can?canChip+skip(134):skip(24))+tgear;return;}
+  /* правее отмены свободно: там ссылка тупика. «Правила» переехали в настройки, постоянной подсказки про поворот на телефоне нет */
   labelG.innerHTML=canChip+shChip+undoChip
-    +(stuck?`<g id="giveup" class="btn" role="button" tabindex="0" aria-label="Закончить забег"><rect class="ring" x="227" y="606" width="64" height="38" rx="19" style="fill:transparent"/><text class="link" x="259" y="630" text-anchor="middle" style="${fill('muted-low')}">закончить</text></g>`:'');
+    +(stuck?`<g id="giveup" class="btn" role="button" tabindex="0" aria-label="Закончить забег"><rect class="ring" x="281" y="603" width="88" height="44" rx="22" style="fill:transparent"/><text class="link" x="325" y="630" text-anchor="middle" style="${fill('muted-low')}">закончить</text></g>`:'');
 }
 /* лейка: заменить неудобную фигуру на одну из двух. Одна в начале забега, ещё дают за лотос, за цель и за новую ступень, больше трёх не копится */
 function gainCan(){
@@ -2083,7 +2272,29 @@ function intro(){
     +line(424,14.5,'over-ink','Собирайте одинаковые ростки по три:')+line(446,14.5,'over-ink','они сливаются в цветы.')
     +line(472,13.5,'over-muted','Сначала четыре коротких шага обучения.')+button('begin',498,'Начать','Начать обучение'));
 }
-/* правила: открываются кнопкой над лотком в любой момент */
+/* настройки за шестерёнкой: звук, время суток, графика; правила, обучение заново и новый забег. В обучении только первые три и правила */
+const TH_NAMES={dawn:'рассвет',day:'день',dusk:'закат',night:'ночь'};
+let armId='',armAt=0;
+function settingsCard(still){
+  const Y=tut?196:156,inD=mode==='daily',m=SND.mode;
+  const cap=(y,t)=>`<text x="52" y="${y}" style="font-size:13px;${fill('over-muted')}">${t}</text>`;
+  const ring=on=>`fill:${on?'rgba(255,216,117,.15)':'transparent'};stroke:var(--${on?'gold':'over-line'});stroke-width:${on?1.9:1}`;
+  const seg=(key,x,y,w,text,on,aria)=>`<g class="btn" role="radio" tabindex="0" aria-checked="${on}" aria-label="${aria}" data-set="${key}"><rect x="${x}" y="${y-5}" width="${w}" height="44" style="fill:transparent"/><rect class="ring" x="${x}" y="${y}" width="${w}" height="34" rx="17" style="${ring(on)}"/><text x="${x+w/2}" y="${y+22}" text-anchor="middle" style="font-size:14px;font-weight:${on?600:500};${fill(on?'over-ink':'over-muted')}">${text}</text></g>`;
+  const dot=(id,x,y,on)=>`<g class="btn" role="radio" tabindex="0" aria-checked="${on}" aria-label="Время суток: ${TH_NAMES[id]}" data-set="th:${id}"><rect x="${x-21}" y="${y-22}" width="42" height="44" style="fill:transparent"/><circle class="ring" cx="${x}" cy="${y}" r="16" style="${ring(on)}"/><circle cx="${x}" cy="${y}" r="9" class="sw-${id}"/></g>`;
+  const item=(id,x,y,w,text,aria,hot)=>`<g id="${id}" class="btn" role="button" tabindex="0" aria-label="${aria}"><rect x="${x}" y="${y-4}" width="${w}" height="44" style="fill:transparent"/><rect class="ring" x="${x}" y="${y}" width="${w}" height="36" rx="18" style="fill:var(--over-soil0);stroke:var(--${hot?'gold':'over-line'});stroke-width:${hot?1.9:1}"/><text x="${x+w/2}" y="${y+23}" text-anchor="middle" style="font-size:14px;font-weight:500;${fill('over-ink')}">${text}</text></g>`;
+  const group=(label,html)=>`<g role="radiogroup" aria-label="${label}">${html}</g>`;
+  const html=xBtn(Y,'Закрыть настройки')+line(Y+44,21,'over-ink','Настройки',600)
+    +cap(Y+82,'Звук')+group('Звук',seg('snd:2',50,Y+92,64,'всё',m===2,'Звук: звуки и музыка')+seg('snd:1',122,Y+92,124,'без музыки',m===1,'Звук: звуки без музыки')+seg('snd:0',254,Y+92,86,'тишина',m===0,'Звук: тишина'))
+    +cap(Y+154,'Время суток')+group('Время суток',seg('th:auto',50,Y+164,112,'по часам',themePref==='auto','Время суток: по часам')+ORDER.map((id,i)=>dot(id,195+i*42,Y+181,themePref===id)).join(''))
+    +cap(Y+226,'Графика')+group('Графика',seg('gfx:0',50,Y+236,141,'полная',!lite,'Графика: полная')+seg('gfx:1',199,Y+236,141,'лёгкая',lite,'Графика: лёгкая'))
+    +(tut?item('srules',50,Y+296,290,'Правила','Правила игры')
+         :(inD?item('srules',50,Y+296,290,'Правила','Правила игры'):item('srules',50,Y+296,141,'Правила','Правила игры')+item('sretut',199,Y+296,141,armId==='sretut'?'Нажмите ещё раз':'Обучение',armId==='sretut'?'Нажмите ещё раз: обучение начнётся, текущий забег сбросится':'Пройти обучение заново',armId==='sretut'))
+          +item('srestart',50,Y+340,290,armId==='srestart'?'Нажмите ещё раз':inD?'Выйти из семени дня':'Начать забег заново',armId==='srestart'?'Нажмите ещё раз: текущий забег сбросится':inD?'Выйти из семени дня в свободную игру':'Начать забег заново',armId==='srestart')
+          +(armId?line(Y+394,13,'gold','текущий забег при этом сбросится'):''))
+    +button('sdone',Y+(tut?350:404),'Готово','Закрыть настройки');
+  showCard('settings',Y,tut?422:476,html,still);
+}
+/* правила: открываются из настроек в любой момент */
 function rules(page){
   if(page){
     const item=(y,name,text)=>line(y,14.5,'over-ink',name,600)+line(y+18,12.5,'over-muted',text);
@@ -2103,19 +2314,16 @@ function rules(page){
   const row=(y,a,b,cap)=>a.map((q,i)=>mini(52+i*40,y,q[0],q[1])).join('')+chev(184,y+13)
     +(b?mini(202,y,b[0],b[1]):`<g transform="translate(221,${y+19}) scale(1.7)"><path d="${STAR}" style="${fill('gold')}"/></g>`)
     +`<text x="254" y="${y+24}" style="font-size:13.5px;${fill('over-ink')}">${cap}</text>`;
-  const lk=(id,y,label,text)=>`<g id="${id}" class="btn" role="button" tabindex="0" aria-label="${label}"><rect class="ring" x="60" y="${y-22}" width="270" height="32" rx="16" style="fill:transparent"/><text class="link" x="195" y="${y}" text-anchor="middle" style="${fill('over-muted')}">${text}</text></g>`;
-  showCard('help',104,560,xBtn(104,'Закрыть правила')+line(146,21,'over-ink','Правила',600)
-    +row(166,[['r',1],['r',1],['r',1]],['r',2],'бутон')
-    +row(218,[['y',2],['y',2],['y',2]],['y',3],'цветок')
-    +row(270,[['r',3],['y',3],['b',3]],['w',4],'редкий лотос')
-    +row(322,[['w',4],['w',4],['w',4]],null,'+600 очков')
-    +line(392,14,'over-ink','Новый цветок вырастает там,')+line(412,14,'over-ink','куда вы поставили фигуру.')
-    +line(438,14,'over-ink','Грядка заранее показывает результат.')
-    +line(462,14,'over-ink','Нажатие на фигуру в лотке поворачивает её.')
-    +line(486,14,'over-ink','Фигуры некуда ставить: конец забега.')
-    +button('rnext',508,'Дальше','Вторая страница правил')
-    +lk('retut',594,'Пройти обучение заново',score>0&&!tut?'пройти обучение (забег сбросится)':'пройти обучение заново')
-    +lk('gfx',626,'Переключить качество графики',lite?'графика: лёгкая':'графика: полная'));
+  showCard('help',124,476,xBtn(124,'Закрыть правила')+line(166,21,'over-ink','Правила',600)
+    +row(186,[['r',1],['r',1],['r',1]],['r',2],'бутон')
+    +row(238,[['y',2],['y',2],['y',2]],['y',3],'цветок')
+    +row(290,[['r',3],['y',3],['b',3]],['w',4],'редкий лотос')
+    +row(342,[['w',4],['w',4],['w',4]],null,'+600 очков')
+    +line(412,14,'over-ink','Новый цветок вырастает там,')+line(432,14,'over-ink','куда вы поставили фигуру.')
+    +line(458,14,'over-ink','Грядка заранее показывает результат.')
+    +line(482,14,'over-ink','Нажатие на фигуру в лотке поворачивает её.')
+    +line(506,14,'over-ink','Фигуры некуда ставить: конец забега.')
+    +button('rnext',528,'Дальше','Вторая страница правил'));
 }
 
 /* ---------- обучение: четыре шага на живой грядке ---------- */
@@ -2171,7 +2379,7 @@ function tutSet(){
   tray=[null,p,null];renderTray(true);renderLabel();renderTut();mood();
 }
 function tutStart(){
-  mode='free';store('orangery-run',null);
+  mode='free';store('orangery-run',null);renderSeed();
   closeCard();over=false;busy=false;drag=null;dragG.innerHTML='';fxG.innerHTML='';showPreview(null);
   undoRec=null;tut={n:0,phase:'do',turned:false};ev={next:6,idx:0,bfly:null,gold:false,intro:''};renderEvt();renderLabel();renderGoals();setScore(0);tutSet();
 }
@@ -2241,7 +2449,6 @@ game.addEventListener('pointercancel',e=>{
 });
 
 /* ---------- кнопки ---------- */
-let armed=0;
 function act(el){
   if(!el||paused||!booted)return;
   if(ACTS.indexOf(el.id)>=0||el.dataset.alt)acted=true;
@@ -2284,31 +2491,63 @@ function act(el){
     if(tut){tutDone();return;}
     save();checkEnd();return;
   }
-  if(el.id==='snd'){SND.toggle();sndIcon();toast(sndName(SND.mode));return;}
   if(el.id==='share'){share(el);return;}
-  if(el.id==='gfx'){lite=!lite;try{localStorage.setItem('orangery-lite',lite?'1':'0');}catch(e){}scr.classList.toggle('lite',lite);stage.classList.toggle('lite',lite);par(0,0);resize();rules();return;}
+  if(el.id==='gear'||el.id==='tgear'){if(!busy&&!drag&&!pend&&!over&&!modal){armId='';settingsCard();}return;}
+  if(el.dataset.set){
+    /* положение настройки: применяется сразу, карточка перерисовывается на месте, выделение с клавиатуры остаётся на той же плашке */
+    const key=el.dataset.set,k=key.split(':')[0],v=key.split(':')[1],had=overG.contains(document.activeElement);
+    if(k==='snd'){SND.set(+v);if(+v)setTimeout(()=>SND.play('ui'),140);}
+    else if(k==='th')setThemePref(v);
+    else if(k==='gfx'&&(v==='1')!==lite){lite=v==='1';try{localStorage.setItem('orangery-lite',lite?'1':'0');}catch(e){}scr.classList.toggle('lite',lite);stage.classList.toggle('lite',lite);par(0,0);resize();}
+    armId='';settingsCard(true);
+    if(had){const f=overG.querySelector(`[data-set="${key}"]`);if(f)f.focus();}
+    return;
+  }
+  if(el.id==='srules'){rules();return;}
+  if(el.id==='sretut'||el.id==='srestart'){
+    if(busy||(el.id==='sretut'&&mode==='daily'))return;
+    if(el.id==='srestart'&&mode==='daily'){acted=true;closeCard();if(daily.done)between(exitDaily);else exitDaily();return;}
+    /* идущий забег сбросится: первое нажатие спрашивает, второе в течение двух с половиной секунд подтверждает */
+    if(score>0&&!over&&!tut&&!(armId===el.id&&Date.now()<armAt)){
+      const id=el.id,had=overG.contains(document.activeElement);
+      armId=id;armAt=Date.now()+3000;settingsCard(true);
+      if(had){const f=$(id);if(f)f.focus();}
+      setTimeout(()=>{if(armId===id&&Date.now()>=armAt){armId='';if(modal==='settings')settingsCard(true);}},3100);
+      return;
+    }
+    armId='';acted=true;closeCard();
+    if(el.id==='sretut')tutStart();else start();
+    return;
+  }
   if(el.id==='stageok'){closeCard();stageCard();return;}
-  if(el.id==='play'||el.id==='ok'||el.id==='dclose'||el.id==='xclose'){closeCard();return;}
+  if(el.id==='play'||el.id==='ok'||el.id==='dclose'||el.id==='xclose'||el.id==='sdone'){shut();return;}
   if(el.id==='rnext'){rules(1);return;}
   if(el.id==='herb'){if(!busy&&!drag&&!tut&&!over&&!modal)herbCard();return;}
   if(el.dataset.herb){herbCard(el.dataset.herb,true);return;}
   if(el.dataset.goal){if(!busy&&!drag&&!over&&!modal&&goals)goalsCard();return;}
   if(el.id==='seed'){if(!busy&&!drag&&!tut&&!over&&(!modal||modal==='daily'))dailyCard();return;}
-  if(el.id==='dplay'){startDaily();return;}
+  if(el.id==='dplay'){if(over)between(startDaily);else startDaily();return;}
+  if(el.id==='dgo'){if(over&&!busy)dailyCard();return;}
+  if(el.id==='sc'){
+    /* ярлык: площадка сама показывает свой вопрос; согласие даёт лейку к следующему свободному забегу, отказ откладывает ссылку на неделю */
+    if(scBusy||!scOffer())return;scBusy=true;
+    PF.shortcutShow().then(ok=>{
+      scBusy=false;scCan=false;
+      const said=ok?'ярлык добавлен: лейка в подарок':'хорошо, не сейчас';
+      if(ok){put('orangery-sc',{done:1});put('orangery-gift','1');}else if(!(readJ('orangery-sc')||{}).done)put('orangery-sc',{no:today()});
+      if(overCard)overCard.html=overCard.html.replace('>добавить игру на рабочий стол</text>','>'+said+'</text>');
+      const t=el.isConnected&&el.querySelector('text');
+      if(t){t.textContent=said;t.classList.remove('link');el.style.pointerEvents='none';el.removeAttribute('tabindex');}
+    });
+    return;
+  }
   if(el.id==='free'){between(exitDaily);return;}
   if(el.id==='begin'){tutStart();return;}
-  if(el.id==='help'){if(!over&&!modal&&!drag)rules();return;}
-  if(el.id==='retut'){if(!busy)tutStart();return;}
   if(el.id==='skip'){if(tut&&!busy){tutFinish();start();}return;}
-  if(el.dataset.theme){manual=true;setTheme(el.dataset.theme,true);return;}
-  if(el.id==='restart'){
-    if(busy||tut)return;
-    if(mode==='daily'){if(daily.done)between(exitDaily);else exitDaily();return;}
-    const t=$('restart-t');
-    if(over){armed=0;t.textContent='заново';between(start);return;}
-    if(score===0||Date.now()<armed){armed=0;t.textContent='заново';start();return;}
-    armed=Date.now()+2500;t.textContent='точно?';
-    setTimeout(()=>{if(armed&&Date.now()>=armed){armed=0;t.textContent='заново';}},2600);
+  /* выход из семени дня: плашка справа от счёта на телефоне, плашка или ссылка в левой панели на десктопе */
+  if(el.id==='restart'||el.id==='dexit'){
+    if(busy||tut||mode!=='daily')return;
+    if(daily.done)between(exitDaily);else exitDaily();
   }
 }
 game.addEventListener('click',e=>{
@@ -2328,6 +2567,13 @@ window.addEventListener('keydown',e=>{
   if(e.key!=='Escape'||paused||modal)return;
   if(dig){e.preventDefault();SND.play('ui');setDig(false);}
 });
+/* стрелки переводят выбор между положениями одной настройки, как в обычных переключателях */
+game.addEventListener('keydown',e=>{
+  const r=e.target.closest&&e.target.closest('[role="radio"]');
+  if(!r||!/^Arrow(Left|Right|Up|Down)$/.test(e.key)||paused)return;
+  const all=[...r.parentNode.querySelectorAll('[role="radio"]')],n=all[(all.indexOf(r)+(e.key==='ArrowRight'||e.key==='ArrowDown'?1:-1)+all.length)%all.length];
+  e.preventDefault();n.focus();press(n);
+});
 /* Ctrl+Z и Cmd+Z отменяют последнее действие, как привыкли за компьютером */
 window.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&!e.altKey&&(e.key==='z'||e.key==='Z'||e.key==='я'||e.key==='Я')&&booted&&undoOk()){e.preventDefault();undo();}});
 /* Esc закрывает справочные карточки (правила, цели, гербарий, семя дня) и карточку замены: отказ от замены бесплатный.
@@ -2336,19 +2582,12 @@ window.addEventListener('keydown',e=>{
   if(e.key!=='Escape'||paused)return;
   if(modal==='swap'){e.preventDefault();SND.play('ui');closeCard();swap=false;renderLabel();if(tut)renderTut();}
   else if(modal==='stage'){e.preventDefault();SND.play('ui');closeCard();stageCard();}
-  else if(['help','goals','herb','daily'].indexOf(modal)>=0){e.preventDefault();SND.play('ui');closeCard();}
+  else if(['help','goals','herb','daily','settings'].indexOf(modal)>=0){e.preventDefault();SND.play('ui');shut();}
 });
 game.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){const d=e.target.closest&&e.target.closest('[data-dig]');if(d){e.preventDefault();if(!paused&&booted)digAt(+d.dataset.dig);return;}const el=e.target.closest&&e.target.closest('.btn');if(el){e.preventDefault();press(el);}}});
 window.addEventListener('hashchange',()=>{const h=location.hash.replace('#','');if(THEMES[h]){manual=true;setTheme(h,true);}});
 
 $('defs').innerHTML=`<defs><clipPath id="arch"><path d="${ARCH}"/></clipPath><clipPath id="photo"><rect x="91" y="221" width="208" height="208" rx="5"/></clipPath><filter id="grain" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="7"/><feColorMatrix type="matrix" values="1 0 0 0 0  1 0 0 0 0  1 0 0 0 0  0 0 0 0 0.1"/></filter></defs>`;
-function sndIcon(){
-  const st='fill:none;stroke:var(--ink-top);stroke-width:1.4;stroke-linecap:round',m=SND.mode;
-  $('snd-i').innerHTML=`<path d="M343.5,24.6 h3.4 l4.4,-3.7 v12.2 l-4.4,-3.7 h-3.4z" style="${fill('ink-top')}"/>`
-    +(m?`<path d="M355,23.6 q2.3,3.4 0,6.8 M358,21 q4.2,6 0,12" style="${st}"/>`:`<path d="M355.2,24 l5.2,6 M360.4,24 l-5.2,6" style="${st}"/>`);
-  $('snd').setAttribute('aria-label','Звук: '+sndName(m)+'. Нажмите, чтобы '+(m?'выключить':'включить'));
-}
-const sndName=m=>m?'звук и музыка':'тишина';
 /* короткая подпись под кнопкой: что именно сейчас включено */
 function toast(text){
   const olds=[...fxG.querySelectorAll('.toast')];if(olds.length>=3)olds.shift().remove();olds.forEach(o=>o.removeAttribute('id'));
@@ -2359,10 +2598,10 @@ function toast(text){
 let seen=false;
 try{lite=localStorage.getItem('orangery-lite')==='1';}catch(e){}
 if(location.hash==='#lite')lite=true;
-manual=!!THEMES[location.hash.replace('#','')];
+try{const t=localStorage.getItem('orangery-theme');if(THEMES[t])themePref=t;}catch(e){}
+manual=!!THEMES[location.hash.replace('#','')]||themePref!=='auto';
 fitView();
 setTheme(themeByClock());
-sndIcon();
 par(0,0);resize();
 window.addEventListener('resize',resize);
 window.addEventListener('message',e=>{
@@ -2377,7 +2616,7 @@ window.addEventListener('contextmenu',e=>e.preventDefault());
 document.addEventListener('visibilitychange',()=>{setPaused(document.hidden,'tab');if(document.hidden&&booted)PF.push(localRec,true);});
 PF.onPause((v,why)=>setPaused(v,why||'pf'));
 PF.onCloud(cloudLate);
-PF.onSdk(()=>{if(booted&&(stuck==='waitcan'||stuck==='waitshovel')&&!over&&!modal&&!busy)checkEnd();});
+PF.onSdk(()=>{scCheck();if(booted&&(stuck==='waitcan'||stuck==='waitshovel')&&!over&&!modal&&!busy)checkEnd();});
 PF.onLateReward(lateReward);
 function boot(env){
   try{
@@ -2404,7 +2643,7 @@ function boot(env){
     if(el)el.animate([{transform:'translateY(0) scale(1)'},{transform:'translateY(-5px) scale(1.06,1.1)',offset:.35},{transform:'translateY(0) scale(1.05,.94)',offset:.65},{transform:'translateY(0) scale(1)'}],{duration:520,easing:'ease-out'});
   },2800);
   /* игру можно трогать: сообщаем площадке о готовности и о том, идёт ли игра */
-  booted=true;quiet=false;lastAdAt=Date.now();PF.ready();syncPlay();
+  booted=true;quiet=false;lastAdAt=Date.now();PF.ready();syncPlay();scCheck();
   /* местная копия могла оказаться полнее облачной: отправляем слитую запись */
   if(PF.on)PF.push(localRec,false);
 }
@@ -2422,7 +2661,7 @@ window.__orangery={LS,localRec,PF,adState,setLastAd:v=>{lastAdAt=v;},setAdFails:
 <!--orangery-build-->
 <div id="orangery-build-label" aria-hidden="true" style="position:fixed;left:8px;bottom:6px;z-index:50;pointer-events:none;font:11px/1.4 system-ui,sans-serif;color:rgba(255,255,255,.85);background:rgba(0,0,0,.38);padding:1px 7px;border-radius:8px"></div>
 <script>/*orangery-update*/(function(){
-var cur='c7fb4ab',at='2026-11-26T14:02:19Z',el=document.getElementById('orangery-build-label');
+var cur='de1e167',at='2026-12-01T05:53:52Z',el=document.getElementById('orangery-build-label');
 try{var d=new Date(at),z=function(v){return String(v).padStart(2,'0')};el.textContent='сборка '+cur+' · '+z(d.getDate())+'.'+z(d.getMonth()+1)+' '+z(d.getHours())+':'+z(d.getMinutes());}catch(e){el.textContent='сборка '+cur;}
 function check(){
   fetch(location.pathname+'?build-check='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():''}).then(function(t){
