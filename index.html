@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <title>Оранжерея: прототип забега</title>
-<meta name="orangery-build" content="a668264 2026-12-02T05:39:00Z">
+<meta name="orangery-build" content="f8d6817 2026-12-02T19:07:56Z">
 <style>
 /* «Оранжерея», черновой прототип забега. Стиль по orangery/design.md, эталон mockups/styles-v2.html. */
 :root{
@@ -1202,7 +1202,7 @@ let booted=false,paused=false;const pauseWhy={};
 /* реклама: adCans сколько леек за ролик взято в этом забеге, adFails отказы ролика подряд, lastAdAt когда был последний показ между забегами */
 let adCans=0,adFails=0,lastAdAt=0,adWait=false,adKind=null;
 /* acted: игрок сделал в этом сеансе хоть что-то, что меняет забег (ход, замена лейкой, новый забег, вход в семя дня, обучение) */
-let acted=false;const ACTS=['again','giveup','dplay','free','begin','skip','restart','dexit','adcan','adno'];
+let acted=false;const ACTS=['again','bagain','bfree','giveup','dplay','free','begin','skip','restart','dexit','adcan','adno'];
 const adState=()=>({on:PF.on,tut:!!tut,mode,adCans,fails:adFails,lastAdAt,hasEmpty:!!grid&&grid.some(t=>!t)});
 /* переход между забегами: сначала реклама, если ей пора, потом следующий забег. Отказ площадки ничего не задерживает */
 async function between(next){
@@ -1545,12 +1545,12 @@ async function place(k,p,c,r){
 }
 /* конец забега: сад засыпает, потом появляется его снимок */
 async function gameOver(){
-  over=true;modal=null;swap=false;dig=false;renderDig();stuck=false;undoRec=null;mood();renderLabel();syncPlay();
+  over=true;overHid=false;modal=null;swap=false;dig=false;renderDig();stuck=false;undoRec=null;mood();renderLabel();syncPlay();
   const id=runId,isDaily=mode==='daily',prev=best,rec=!isDaily&&score>best;
   if(rec){best=score;store('orangery-best',String(best));setBest();}
   finishRun();scCheck();
   SND.play('over');
-  if(!RM){let n=0;for(let i=0;i<25;i++){const el=holders[i].firstChild;if(el)el.animate([{opacity:1,transform:'scale(1)'},{opacity:.55,transform:'scale(.96,.9)'}],{duration:360,delay:n++*28,easing:'ease-in-out',fill:'forwards'});}}
+  if(!RM){slept=true;let n=0;for(let i=0;i<25;i++){const el=holders[i].firstChild;if(el)el.animate([{opacity:1,transform:'scale(1)'},{opacity:.55,transform:'scale(.96,.9)'}],{duration:360,delay:n++*28,easing:'ease-in-out',fill:'forwards'});}}
   await wait(900);
   if(id!==runId||!over)return;
   let photo='';
@@ -1580,7 +1580,7 @@ async function gameOver(){
   if(scOffer())links.push(['sc','Добавить игру на рабочий стол','добавить игру на рабочий стол','over-ink']);
   if(links.length<2)links.push(['share','Поделиться результатом','поделиться результатом']);
   const by=y+18;
-  const html=line(196,isDaily?19:21,'over-ink',isDaily?'Семя дня, '+dateRu(daily.date):'Ваш сад',600)
+  const html=xBtn(160,'Закрыть итоги и посмотреть на грядку')+line(196,isDaily?19:21,'over-ink',isDaily?'Семя дня, '+dateRu(daily.date):'Ваш сад',600)
     +`<g transform="rotate(-2.2 195 356)"><g id="polaroid" class="fxp"><rect x="80" y="210" width="230" height="282" rx="9" style="${fill('over-ink')}"/><rect x="91" y="221" width="208" height="208" rx="5" style="fill:${u('soil')}"/><g clip-path="url(#photo)">${photo}</g>
       <text x="195" y="468" text-anchor="middle" style="font-size:23px;font-weight:600;${fill('dark')}">${fmt(score)} ${PURE.ptsWord(score)}</text></g></g>`
     +rows+(isDaily?button('free',by,'Играть дальше','Вернуться в свободную игру'):button('again',by,'Ещё раз','Сыграть ещё раз'))
@@ -1594,8 +1594,28 @@ const linkBtn=(id,y,label,text,tone)=>`<g id="${id}" class="btn" role="button" t
 /* карточка конца забега запоминается: карточка семени дня, открытая с неё и закрытая без игры, возвращает её на место */
 let overCard=null;
 function shut(){
-  if(over&&overCard&&modal==='daily'){showCard('over',overCard.y,overCard.h,overCard.html,true);modal=null;}
+  if(over&&overCard&&modal==='daily'&&!overHid){showCard('over',overCard.y,overCard.h,overCard.html,true);modal=null;}
   else closeCard();
+}
+/* крестик убирает итоги, и грядку можно рассмотреть: забег окончен, ходить нельзя, сад просыпается из полутени.
+   Под грядкой вместо инструментов встают «итоги» (вернуть карточку) и главная кнопка карточки */
+/* карточка итогов после показа не держит modal (как и раньше): «итоги на экране» — это over, overCard, не overHid и modal пуст */
+let overHid=false,slept=false;
+const overUp=()=>over&&!!overCard&&!overHid&&!modal;
+function hideOver(){
+  if(!overUp())return;
+  const had=overG.contains(document.activeElement);
+  overHid=true;closeCard();renderLabel();
+  if(slept){slept=false;
+    for(let i=0;i<25;i++){const el=holders[i].firstChild;if(!el)continue;el.getAnimations().forEach(a=>a.cancel());
+      if(!RM)el.animate([{opacity:.55,transform:'scale(.96,.9)'},{opacity:1,transform:'scale(1)'}],{duration:320,delay:i%5*18,easing:'cubic-bezier(.2,.8,.3,1)',fill:'backwards'});}}
+  if(had){const f=$('bover');if(f)f.focus({preventScroll:true});}
+}
+function showOver(){
+  if(!over||!overCard||!overHid||modal||busy||drag||pend)return;
+  const had=document.activeElement&&document.activeElement.id==='bover';
+  overHid=false;renderLabel();showCard('over',overCard.y,overCard.h,overCard.html);modal=null;
+  const f=$('xclose');if(had&&f)f.focus({preventScroll:true});
 }
 const MEDAL_ONE=['бронза','серебро','золото'],MEDAL_GEN=['бронзы','серебра','золота'];
 /* ближайшая ненайденная запись гербария: сначала то, что растёт с первых ходов, потом редкое, в конце третий вид */
@@ -1897,7 +1917,7 @@ function loadRun(raw){
   }catch(e){return null;}
 }
 function clearUI(){
-  busy=false;over=false;modal=null;drag=null;swap=false;dig=false;digG.innerHTML='';stuck=false;undoRec=null;overCard=null;stageQueue=[];gv++;runId++;
+  busy=false;over=false;overHid=false;slept=false;modal=null;drag=null;swap=false;dig=false;digG.innerHTML='';stuck=false;undoRec=null;overCard=null;stageQueue=[];gv++;runId++;
   overG.style.display='none';overG.innerHTML='';dragG.innerHTML='';fxG.innerHTML='';showPreview(null);
   if(tourS){tourBack={first:tourS.first};tourEnd(true,true);}
 }
@@ -2103,16 +2123,19 @@ function renderLabel(){
   const undoAria='Отменить последнее действие'+(undoRec?'':'. Пока отменять нечего');
   const undoChip=B.undo?plate('undo',B.undo,false,false,undoAria,'Отменить последнее действие',(x,cy,w)=>undoIco(x+19,cy-1.6,1.05)+`<text x="${x+33}" y="${cy+4.5}" style="font-size:13px;font-weight:500;${fill('ink-low')}${undoRec?'':';opacity:.42'}">отмена</text>`).replace('role="button"',`role="button" aria-disabled="${!undoRec}"`):'';
   const skip=x=>`<g id="skip" class="btn" role="button" tabindex="0" aria-label="Пропустить обучение"><rect class="ring" x="${x-10}" y="606" width="152" height="38" rx="19" style="fill:transparent"/><text class="link" x="${x}" y="630" style="${fill('muted-low')}">пропустить обучение</text></g>`;
+  /* после забега, когда итоги убраны крестиком: «итоги» возвращают карточку, рядом её главная кнопка */
+  const after=over&&overHid&&!!overCard,afterId=mode==='daily'?'bfree':'bagain',afterCap=mode==='daily'?'играть дальше':'ещё раз',afterAria=mode==='daily'?'Вернуться в свободную игру':'Сыграть ещё раз';
   if(desktop){
     /* в левой панели между целями и кнопками: что сделать, если обучение или тупик; вопрос включённого инструмента — в его плашке */
     /* лейка видна и в обучении, чтобы в правой панели не было дыры; пока шаг её не просит, она приглушена и не нажимается */
-    $('menu-can').innerHTML=tut&&!TUT[tut.n].can?`<g style="opacity:.4;pointer-events:none">${canChip}</g>`:canChip+shChip;
+    $('menu-can').innerHTML=tut&&!TUT[tut.n].can?`<g style="opacity:.4;pointer-events:none">${canChip}</g>`:after?`<g style="opacity:.4;pointer-events:none">${(canChip+shChip).replace(/tabindex="0"/g,'tabindex="-1" aria-disabled="true"')}</g>`:canChip+shChip;
     /* в обучении целей ещё нет: ссылка «пропустить» встаёт сразу под рекордом. В игре нижний ряд панели занят плашками:
        отмена во всю ширину; в тупике она делит ряд с «закончить», в семени дня — с «выйти». Тупик в семени дня: «выйти» уходит ссылкой над рядом */
     const lnk=(id,y,cap,aria)=>`<g class="btn" id="${id}" role="button" tabindex="0" aria-label="${aria}"><rect class="ring" x="-171" y="${y}" width="152" height="28" rx="14" style="fill:transparent"/><text class="link" x="-95" y="${y+18.5}" text-anchor="middle" style="font-size:13px;${fill('ink-top')}">${cap}</text></g>`;
     const pill=(id,x,w,cap,aria,soft)=>`<g class="btn" id="${id}" role="button" tabindex="0"${soft?' aria-disabled="true"':''} aria-label="${aria}"><rect class="ring" x="${x}" y="552" width="${w}" height="36" rx="18" style="${fill('chip')};stroke:var(--chip-line);stroke-width:1"/><text x="${x+w/2}" y="575" text-anchor="middle" style="font-size:14px;font-weight:500;${fill('ink-top')}${soft?';opacity:.42':''}">${cap}</text></g>`;
     const inD=mode==='daily',exitAria='Выйти из семени дня в свободную игру';
     labelG.innerHTML=tut?lnk('skip',376,'пропустить обучение','Пропустить обучение')
+      :after?lnk('bover',516,'показать итоги','Показать итоги забега')+`<g class="btn" id="${afterId}" role="button" tabindex="0" aria-label="${afterAria}"><rect class="ring" x="-171" y="552" width="152" height="36" rx="18" style="${fill('b')}"/><text x="-95" y="575" text-anchor="middle" style="font-size:14px;font-weight:600;${fill('dark')}">${afterCap}</text></g>`
       :stuck?pill('undo',-171,72,'отменить',undoAria,!undoRec)+pill('giveup',-91,72,'закончить','Закончить забег')+(inD?lnk('dexit',516,'выйти из семени дня',exitAria):'')
       :inD?pill('undo',-171,72,'отменить',undoAria,!undoRec)+pill('dexit',-91,72,'выйти',exitAria)
       :pill('undo',-171,152,'отменить ход',undoAria,!undoRec);
@@ -2122,6 +2145,12 @@ function renderLabel(){
   const tgear=hudHid?`<g id="tgear" class="btn" role="button" tabindex="0" aria-label="Настройки"><rect x="328" y="603" width="44" height="44" style="fill:transparent"/><circle class="ring" cx="350" cy="625" r="16" style="${fill('card')};stroke:var(--card-line);stroke-width:1"/><g transform="translate(-2,598)">${GEAR.replace(/--ink-top/g,'--ink-low')}</g></g>`:'';
   if(tut){labelG.innerHTML=(TUT[tut.n].can?canChip+skip(134):skip(24))+tgear;return;}
   /* правее отмены свободно: там ссылка тупика. «Правила» переехали в настройки, постоянной подсказки про поворот на телефоне нет */
+  if(after){
+    const y=606,h=38,cy=y+h/2;
+    labelG.innerHTML=`<g id="bover" class="btn" role="button" tabindex="0" aria-label="Показать итоги забега"><rect x="21" y="${cy-22}" width="112" height="44" style="fill:transparent"/><rect class="ring" x="21" y="${y}" width="112" height="${h}" rx="${h/2}" style="${fill('card')};stroke:var(--card-line);stroke-width:1"/><text x="77" y="${cy+5}" text-anchor="middle" style="font-size:14px;font-weight:500;${fill('ink-low')}">итоги</text></g>`
+      +`<g id="${afterId}" class="btn" role="button" tabindex="0" aria-label="${afterAria}"><rect x="141" y="${cy-22}" width="228" height="44" style="fill:transparent"/><rect class="ring" x="141" y="${y}" width="228" height="${h}" rx="${h/2}" style="${fill('b')}"/><text x="255" y="${cy+5.5}" text-anchor="middle" style="font-size:15px;font-weight:600;${fill('dark')}">${afterCap}</text></g>`;
+    return;
+  }
   labelG.innerHTML=canChip+shChip+undoChip
     +(stuck?`<g id="giveup" class="btn" role="button" tabindex="0" aria-label="Закончить забег"><rect class="ring" x="281" y="603" width="88" height="44" rx="22" style="fill:transparent"/><text class="link" x="325" y="630" text-anchor="middle" style="${fill('muted-low')}">закончить</text></g>`:'');
 }
@@ -2341,12 +2370,13 @@ function settingsCard(still){
   const dot=(id,x,y,on)=>`<g class="btn" role="radio" tabindex="0" aria-checked="${on}" aria-label="Время суток: ${TH_NAMES[id]}" data-set="th:${id}"><rect x="${x-21}" y="${y-22}" width="42" height="44" style="fill:transparent"/><circle class="ring" cx="${x}" cy="${y}" r="16" style="${ring(on)}"/><circle cx="${x}" cy="${y}" r="9" class="sw-${id}"/></g>`;
   const item=(id,x,y,w,text,aria,hot)=>`<g id="${id}" class="btn" role="button" tabindex="0" aria-label="${aria}"><rect x="${x}" y="${y-4}" width="${w}" height="44" style="fill:transparent"/><rect class="ring" x="${x}" y="${y}" width="${w}" height="36" rx="18" style="fill:var(--over-soil0);stroke:var(--${hot?'gold':'over-line'});stroke-width:${hot?1.9:1}"/><text x="${x+w/2}" y="${y+23}" text-anchor="middle" style="font-size:14px;font-weight:500;${fill('over-ink')}">${text}</text></g>`;
   const group=(label,html)=>`<g role="radiogroup" aria-label="${label}">${html}</g>`;
+  /* после забега экскурсии нет (она показывает инструменты, а их место заняли «итоги»): на её месте правила */
   const html=xBtn(Y,'Закрыть настройки')+line(Y+44,21,'over-ink','Настройки',600)
     +cap(Y+82,'Звук')+group('Звук',seg('snd:2',50,Y+92,64,'всё',m===2,'Звук: звуки и музыка')+seg('snd:1',122,Y+92,124,'без музыки',m===1,'Звук: звуки без музыки')+seg('snd:0',254,Y+92,86,'тишина',m===0,'Звук: тишина'))
     +cap(Y+154,'Время суток')+group('Время суток',seg('th:auto',50,Y+164,112,'по часам',themePref==='auto','Время суток: по часам')+ORDER.map((id,i)=>dot(id,195+i*42,Y+181,themePref===id)).join(''))
     +cap(Y+226,'Графика')+group('Графика',seg('gfx:0',50,Y+236,141,'полная',!lite,'Графика: полная')+seg('gfx:1',199,Y+236,141,'лёгкая',lite,'Графика: лёгкая'))
     +(tut?item('srules',50,Y+296,290,'Правила','Правила игры')
-         :(inD?item('stour',50,Y+296,290,'Экскурсия','Экскурсия по экрану: что где находится'):item('stour',50,Y+296,141,'Экскурсия','Экскурсия по экрану: что где находится')+item('sretut',199,Y+296,141,armId==='sretut'?'Нажмите ещё раз':'Обучение',armId==='sretut'?'Нажмите ещё раз: обучение начнётся, текущий забег сбросится':'Пройти обучение заново',armId==='sretut'))
+         :(inD?(over?item('srules',50,Y+296,290,'Правила','Правила игры'):item('stour',50,Y+296,290,'Экскурсия','Экскурсия по экрану: что где находится')):(over?item('srules',50,Y+296,141,'Правила','Правила игры'):item('stour',50,Y+296,141,'Экскурсия','Экскурсия по экрану: что где находится'))+item('sretut',199,Y+296,141,armId==='sretut'?'Нажмите ещё раз':'Обучение',armId==='sretut'?'Нажмите ещё раз: обучение начнётся, текущий забег сбросится':'Пройти обучение заново',armId==='sretut'))
           +item('srestart',50,Y+340,290,armId==='srestart'?'Нажмите ещё раз':inD?'Выйти из семени дня':'Начать забег заново',armId==='srestart'?'Нажмите ещё раз: текущий забег сбросится':inD?'Выйти из семени дня в свободную игру':'Начать забег заново',armId==='srestart')
           +(armId?line(Y+394,13,'gold','текущий забег при этом сбросится'):''))
     +button('sdone',Y+(tut?350:404),'Готово','Закрыть настройки');
@@ -2619,7 +2649,7 @@ function tutSet(){
 }
 function tutStart(){
   mode='free';store('orangery-run',null);renderSeed();
-  closeCard();over=false;busy=false;drag=null;dragG.innerHTML='';fxG.innerHTML='';showPreview(null);
+  closeCard();over=false;overHid=false;slept=false;overCard=null;busy=false;drag=null;dragG.innerHTML='';fxG.innerHTML='';showPreview(null);
   undoRec=null;tut={n:0,phase:'do',turned:false};ev={next:6,idx:0,bfly:null,gold:false,intro:''};renderEvt();renderLabel();renderGoals();setScore(0);tutSet();
 }
 function tutDone(){
@@ -2688,7 +2718,9 @@ function act(el){
   if(!el||paused||!booted)return;
   if(ACTS.indexOf(el.id)>=0||el.dataset.alt)acted=true;
   SND.play('ui');
-  if(el.id==='again'){between(start);return;}
+  if(el.id==='again'||el.id==='bagain'){between(start);return;}
+  if(el.id==='bover'){showOver();return;}
+  if(el.id==='xclose'&&overUp()){hideOver();return;}
   if(el.id==='adcan'){watchCan();return;}
   if(el.id==='adno'){if(adWait)return;const k=adKind;closeCard();if(k==='stuck')gameOver();return;}
   if(el.id==='can'){
@@ -2727,7 +2759,7 @@ function act(el){
     save();checkEnd();return;
   }
   if(el.id==='share'){share(el);return;}
-  if(el.id==='gear'||el.id==='tgear'){if(!busy&&!drag&&!pend&&!over&&!modal){armId='';settingsCard();}return;}
+  if(el.id==='gear'||el.id==='tgear'){if(!busy&&!drag&&!pend&&(!over||overHid)&&!modal){armId='';settingsCard();}return;}
   if(el.dataset.set){
     /* положение настройки: применяется сразу, карточка перерисовывается на месте, выделение с клавиатуры остаётся на той же плашке */
     const key=el.dataset.set,k=key.split(':')[0],v=key.split(':')[1],had=overG.contains(document.activeElement);
@@ -2739,7 +2771,7 @@ function act(el){
     return;
   }
   if(el.id==='srules'){rules();return;}
-  if(el.id==='help'){if(!busy&&!drag&&!pend&&!over&&!modal)rules();return;}
+  if(el.id==='help'){if(!busy&&!drag&&!pend&&(!over||overHid)&&!modal)rules();return;}
   if(el.id==='stour'){if(!busy){armId='';tourStart(false);}return;}
   if(el.id==='sretut'||el.id==='srestart'){
     if(busy||(el.id==='sretut'&&mode==='daily'))return;
@@ -2753,16 +2785,18 @@ function act(el){
       return;
     }
     armId='';acted=true;closeCard();
-    if(el.id==='sretut')tutStart();else start();
+    /* после конца забега — та же пауза между забегами, что у «ещё раз» */
+    const go=el.id==='sretut'?tutStart:start;
+    if(over)between(go);else go();
     return;
   }
   if(el.id==='stageok'){closeCard();stageCard();return;}
   if(el.id==='play'||el.id==='ok'||el.id==='dclose'||el.id==='xclose'||el.id==='sdone'){shut();return;}
   if(el.id==='rnext'){rules(1);return;}
-  if(el.id==='herb'){if(!busy&&!drag&&!tut&&!over&&!modal)herbCard();return;}
+  if(el.id==='herb'){if(!busy&&!drag&&!tut&&(!over||overHid)&&!modal)herbCard();return;}
   if(el.dataset.herb){herbCard(el.dataset.herb,true);return;}
-  if(el.dataset.goal){if(!busy&&!drag&&!over&&!modal&&goals)goalsCard();return;}
-  if(el.id==='seed'){if(!busy&&!drag&&!tut&&!over&&(!modal||modal==='daily'))dailyCard();return;}
+  if(el.dataset.goal){if(!busy&&!drag&&(!over||overHid)&&!modal&&goals)goalsCard();return;}
+  if(el.id==='seed'){if(!busy&&!drag&&!tut&&(!over||overHid)&&(!modal||modal==='daily'))dailyCard();return;}
   if(el.id==='dplay'){if(over)between(startDaily);else startDaily();return;}
   if(el.id==='dgo'){if(over&&!busy)dailyCard();return;}
   if(el.id==='sc'){
@@ -2772,13 +2806,14 @@ function act(el){
       scBusy=false;scCan=false;
       const said=ok?'ярлык добавлен: лейка в подарок':'хорошо, не сейчас';
       if(ok){put('orangery-sc',{done:1});put('orangery-gift','1');}else if(!(readJ('orangery-sc')||{}).done)put('orangery-sc',{no:today()});
-      if(overCard)overCard.html=overCard.html.replace('>добавить игру на рабочий стол</text>','>'+said+'</text>');
+      if(overCard)overCard.html=overCard.html.replace('>добавить игру на рабочий стол</text>','>'+said+'</text>')
+        .replace(/<g id="sc" class="btn" role="button" tabindex="0" aria-label="[^"]*">(<rect[^>]*\/>)<text class="link"/,'<g id="sc" style="pointer-events:none">$1<text');
       const t=el.isConnected&&el.querySelector('text');
       if(t){t.textContent=said;t.classList.remove('link');el.style.pointerEvents='none';el.removeAttribute('tabindex');}
     });
     return;
   }
-  if(el.id==='free'){between(exitDaily);return;}
+  if(el.id==='free'||el.id==='bfree'){between(exitDaily);return;}
   if(el.id==='begin'){tutStart();return;}
   if(el.id==='skip'){if(tut&&!busy){tutFinish();put('orangery-tour','1');start();}return;}
   /* выход из семени дня: плашка справа от счёта на телефоне, плашка или ссылка в левой панели на десктопе */
@@ -2813,12 +2848,13 @@ game.addEventListener('keydown',e=>{
 });
 /* Ctrl+Z и Cmd+Z отменяют последнее действие, как привыкли за компьютером */
 window.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&!e.altKey&&(e.key==='z'||e.key==='Z'||e.key==='я'||e.key==='Я')&&booted&&undoOk()){e.preventDefault();undo();}});
-/* Esc закрывает справочные карточки (правила, цели, гербарий, семя дня) и карточку замены: отказ от замены бесплатный.
-   Карточки с выбором (реклама, конец забега) не трогает */
+/* Esc закрывает справочные карточки (правила, цели, гербарий, семя дня), карточку замены (отказ от замены бесплатный)
+   и итоги забега, как их крестик. Карточку рекламы не трогает: там выбор */
 window.addEventListener('keydown',e=>{
   if(e.key!=='Escape'||paused)return;
   if(modal==='swap'){e.preventDefault();SND.play('ui');closeCard();swap=false;renderLabel();if(tut)renderTut();}
   else if(modal==='stage'){e.preventDefault();SND.play('ui');closeCard();stageCard();}
+  else if(overUp()){e.preventDefault();SND.play('ui');hideOver();}
   else if(['help','goals','herb','daily','settings'].indexOf(modal)>=0){e.preventDefault();SND.play('ui');shut();}
 });
 game.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){const d=e.target.closest&&e.target.closest('[data-dig]');if(d){e.preventDefault();if(!paused&&booted)digAt(+d.dataset.dig);return;}const el=e.target.closest&&e.target.closest('.btn');if(el){e.preventDefault();press(el);}}});
@@ -2898,7 +2934,7 @@ window.__orangery={LS,localRec,PF,adState,setLastAd:v=>{lastAdAt=v;},setAdFails:
 <!--orangery-build-->
 <div id="orangery-build-label" aria-hidden="true" style="position:fixed;left:8px;bottom:6px;z-index:50;pointer-events:none;font:11px/1.4 system-ui,sans-serif;color:rgba(255,255,255,.85);background:rgba(0,0,0,.38);padding:1px 7px;border-radius:8px"></div>
 <script>/*orangery-update*/(function(){
-var cur='a668264',at='2026-12-02T05:39:00Z',el=document.getElementById('orangery-build-label');
+var cur='f8d6817',at='2026-12-02T19:07:56Z',el=document.getElementById('orangery-build-label');
 try{var d=new Date(at),z=function(v){return String(v).padStart(2,'0')};el.textContent='сборка '+cur+' · '+z(d.getDate())+'.'+z(d.getMonth()+1)+' '+z(d.getHours())+':'+z(d.getMinutes());}catch(e){el.textContent='сборка '+cur;}
 function check(){
   fetch(location.pathname+'?build-check='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():''}).then(function(t){
