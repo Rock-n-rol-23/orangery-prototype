@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <title>Оранжерея: прототип забега</title>
-<meta name="orangery-build" content="de1e167 2026-12-01T05:53:52Z">
+<meta name="orangery-build" content="a668264 2026-12-02T05:39:00Z">
 <style>
 /* «Оранжерея», черновой прототип забега. Стиль по orangery/design.md, эталон mockups/styles-v2.html. */
 :root{
@@ -90,11 +90,13 @@ html,body{height:100%;margin:0;overflow:clip;background:var(--page-bg);overscrol
 .desktop #seed{transform:translate(-165px,195px)}
 .desktop #seed-c>.ring{x:-22px;y:9px;width:184px;height:36px;rx:18px}
 .desktop #seed>rect{x:-22px;y:5px;width:184px;height:44px}
-.desktop #herb>.ring,.desktop #gear>.ring{stroke-width:.933px!important}
-.desktop #herb{transform:translate(106.14px,187.29px) scale(1.2857)}
+.desktop #help>.ring,.desktop #herb>.ring,.desktop #gear>.ring{stroke-width:.933px!important}
+.desktop #help{transform:translate(116.15px,187.29px) scale(1.2857)}
+.desktop #herb{transform:translate(111.28px,187.29px) scale(1.2857)}
 .desktop #gear{transform:translate(106.43px,187.29px) scale(1.2857)}
-.desktop #herb>rect,.desktop #gear>rect{y:10px;width:34px;height:34px}
-.desktop #herb>rect{x:301px}
+.desktop #help>rect,.desktop #herb>rect,.desktop #gear>rect{y:10px;width:34px;height:34px}
+.desktop #help>rect{x:259px}
+.desktop #herb>rect{x:297px}
 .desktop #gear>rect{x:335px}
 .desktop #score-group{transform:translate(-329px,212px) scale(1.2)}
 .desktop #best-chip{transform:translate(-168px,271px)}
@@ -108,7 +110,7 @@ html,body{height:100%;margin:0;overflow:clip;background:var(--page-bg);overscrol
 .btn{cursor:pointer;outline:none}
 /* обводка кнопок задана прямо в их стиле, поэтому фокус с клавиатуры обязан его перебивать, иначе он не виден */
 .btn:focus-visible .ring{stroke:var(--focus)!important;stroke-width:2.5px!important}
-.desktop #herb:focus-visible>.ring,.desktop #gear:focus-visible>.ring{stroke-width:2px!important}
+.desktop #help:focus-visible>.ring,.desktop #herb:focus-visible>.ring,.desktop #gear:focus-visible>.ring{stroke-width:2px!important}
 #score,#best{font-variant-numeric:tabular-nums}
 .sw-dawn,.sw-day,.sw-dusk{stroke:var(--sw-ring);stroke-width:1.2}.sw-dawn{fill:var(--sw-dawn)}.sw-day{fill:var(--sw-day)}.sw-dusk{fill:var(--sw-dusk)}.sw-night{fill:var(--sw-night);stroke:var(--sw-night-line);stroke-width:1}
 .eat{fill:none;stroke:var(--gold);stroke-width:1.8;stroke-dasharray:5 4}
@@ -147,6 +149,9 @@ noscript p{color:var(--over-ink);font-family:var(--font-game);padding:24px}
 /* частицы (вспышка слияния, кольцо, лепестки) шире поля на 160 единиц с каждой стороны */
 .screen #fxc{left:-41.0256%;width:182.0513%}
 .layer,.ghostscene{position:absolute;inset:0;pointer-events:none}
+/* экскурсия: свой слой поверх всего, включая листья переднего плана. Стоит точно по игровому полю, в тех же единицах 390×844 */
+#tour{position:absolute;display:none;overflow:visible;z-index:6;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+#tour text{font-family:var(--font-game)}
 .par{transition:transform .3s ease-out}
 #lightc{animation:lpulse 3.6s ease-in-out infinite alternate}
 @keyframes lpulse{from{opacity:.74}to{opacity:1}}
@@ -198,6 +203,7 @@ noscript p{color:var(--over-ink);font-family:var(--font-game);padding:24px}
   </div>
   <div id="vigw" class="veil"></div>
   <div id="tense" class="veil"></div>
+  <svg id="tour" viewBox="0 0 390 844" role="dialog" aria-modal="true" aria-label="Экскурсия по экрану"></svg>
 </div>
 
 <script>
@@ -406,7 +412,48 @@ const PURE=(()=>{
       if(!best||n>best.n||(n===best.n&&t.st>best.st))best={n,sp:t.sp,st:t.st};});
     return best?(best.st===4?{sp:'w',st:4,v:'w'}:{sp:best.sp,st:best.st}):{sp:'r',st:1};
   }
-  return {histNorm,histAdd,week,dayShift,SC_WAIT,shortcutOffer,plural,ptsWord,MEDALS,MEDAL_NAMES,medalOf,medalNext,recLine,nextLine,nudge,leftText,mergeSaves,foreign,adGate,canOffer,AD_GAP,AD_CANS,AD_FAILS,fit,shareText,SHOVEL_MAX,SHOVEL_CHAIN,earnsShovel,shovelsOf,digsNeeded,rescue,adOpen,adTool,canUndo,STAGES,stageOf,stageSpan,stageEvents,stageNew,stageWeeds,stageGoals,stageBig,goalPool,groupOf,plan,wild};
+  /* экскурсия по экрану. tourHole: подсвеченный прямоугольник — раздел с полем вокруг, но не дальше видимой области view {x0,x1,y0,y1} */
+  function tourHole(box,pad,view){
+    const x0=Math.max(view.x0+2,box.x-pad),y0=Math.max(view.y0+2,box.y-pad),x1=Math.min(view.x1-2,box.x+box.w+pad),y1=Math.min(view.y1-2,box.y+box.h+pad);
+    return {x:x0,y:y0,w:Math.max(0,x1-x0),h:Math.max(0,y1-y0)};
+  }
+  /* tourPlace: левый верхний угол подсказки w×h рядом с подсвеченным разделом hole. Сначала под разделом, затем над ним; на десктопе (side) ещё справа и слева.
+     Берётся первое место, где подсказка целиком в окне и раздела не закрывает; если такого нет, то место, где закрыто меньше всего */
+  function tourPlace(hole,w,h,view,side){
+    const m=8,g=12,cl=(v,a,b)=>Math.max(a,Math.min(Math.max(a,b),v));
+    const X0=view.x0+m,X1=view.x1-m-w,Y0=view.y0+m,Y1=view.y1-m-h;
+    const cx=hole.x+hole.w/2-w/2,cy=hole.y+hole.h/2-h/2;
+    const cand=[[cx,hole.y+hole.h+g],[cx,hole.y-g-h]];
+    if(side)cand.push([hole.x+hole.w+g,cy],[hole.x-g-w,cy]);
+    let best=null;
+    for(const c of cand){
+      const x=cl(c[0],X0,X1),y=cl(c[1],Y0,Y1);
+      const ox=Math.min(x+w,hole.x+hole.w)-Math.max(x,hole.x),oy=Math.min(y+h,hole.y+hole.h)-Math.max(y,hole.y),cover=ox>0&&oy>0?ox*oy:0;
+      if(!best||cover<best.cover)best={x,y,cover};
+      if(!cover)break;
+    }
+    return {x:best.x,y:best.y};
+  }
+  /* перенос по обычным пробелам: measure возвращает ширину строки. Перевод строки в тексте — граница, которая сохраняется всегда.
+     Слово длиннее строки остаётся целым, неразрывный пробел не рвётся. Строки выравниваются по длине: берётся наименьшая ширина,
+     при которой строк столько же, иначе последняя строка остаётся одним словом */
+  function wrap(text,maxW,measure){
+    const greedy=(t,w)=>{const o=[];let cur='';
+      for(const word of t.split(' ')){if(!word)continue;const next=cur?cur+' '+word:word;if(cur&&measure(next)>w){o.push(cur);cur=word;}else cur=next;}
+      if(cur)o.push(cur);return o;};
+    const out=[];
+    for(const part of String(text).split('\n')){
+      let lines=greedy(part,maxW);
+      if(lines.length>1){
+        let lo=0,hi=maxW;
+        for(let i=0;i<14;i++){const mid=(lo+hi)/2;if(greedy(part,mid).length<=lines.length)hi=mid;else lo=mid;}
+        lines=greedy(part,hi);
+      }
+      for(const l of lines)out.push(l);
+    }
+    return out;
+  }
+  return {tourHole,tourPlace,wrap,histNorm,histAdd,week,dayShift,SC_WAIT,shortcutOffer,plural,ptsWord,MEDALS,MEDAL_NAMES,medalOf,medalNext,recLine,nextLine,nudge,leftText,mergeSaves,foreign,adGate,canOffer,AD_GAP,AD_CANS,AD_FAILS,fit,shareText,SHOVEL_MAX,SHOVEL_CHAIN,earnsShovel,shovelsOf,digsNeeded,rescue,adOpen,adTool,canUndo,STAGES,stageOf,stageSpan,stageEvents,stageNew,stageWeeds,stageGoals,stageBig,goalPool,groupOf,plan,wild};
 })();
 /*</pure>*/
 /* хранилище данных игрока: память и зеркало в localStorage. Если localStorage недоступен, игра живёт на памяти и облаке */
@@ -803,11 +850,14 @@ stat+='<g id="hud"><g id="best-chip">'+chip(21)+`<text id="best" x="73" y="73" t
   <text id="score" class="fxp" x="195" y="90" text-anchor="middle" style="font-size:33px;font-weight:500;${fill('ink-top')}">0</text></g>
   </g><g id="label" transform="translate(0,${LROW})"></g>`;
 stat+=`<g id="hud2"><g id="seed" class="btn" role="button" tabindex="0" aria-label="Семя дня"><rect x="21" y="7" width="104" height="40" style="fill:transparent"/><g id="seed-c"></g></g>`;
-stat+=`<g id="herb" class="btn" role="button" tabindex="0" aria-label="Гербарий"><rect x="295" y="5" width="40" height="44" style="fill:transparent"/><circle class="ring" cx="318" cy="27" r="14" style="${fill('chip')};stroke:var(--chip-line);stroke-width:1"/><path d="M312.4,33 C311.6,25.4 316,20.6 324.4,20.4 C324.6,28 320.4,33.4 312.4,33Z M312.4,33 L320.4,24.6" style="fill:none;stroke:var(--ink-top);stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round"/><circle id="herb-dot" cx="328.5" cy="17" r="3.6" style="${fill('gold-ui')};display:none"/></g>`;
-/* шестерёнка: кольцо с восемью зубцами. За ней звук, время суток, графика, правила, обучение и «заново» */
+/* правила: знак вопроса первым в ряду служебных кнопок, чтобы справка была на виду, а не за шестерёнкой.
+   Три кружка стоят с шагом 38 (276, 314, 352), зоны нажатия делятся посередине между ними: 295 и 333 */
+stat+=`<g id="help" class="btn" role="button" tabindex="0" aria-label="Правила игры"><title>Правила</title><rect x="250" y="5" width="45" height="44" style="fill:transparent"/><circle class="ring" cx="276" cy="27" r="14" style="${fill('chip')};stroke:var(--chip-line);stroke-width:1"/><path d="M272.3,23.9 a3.8,3.8 0 1 1 5.9,3.2 c-1.5,1 -2.2,1.7 -2.2,3.2" style="fill:none;stroke:var(--ink-top);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round"/><circle cx="276" cy="34.2" r="1.4" style="${fill('ink-top')}"/></g>`;
+stat+=`<g id="herb" class="btn" role="button" tabindex="0" aria-label="Гербарий"><title>Гербарий</title><rect x="295" y="5" width="38" height="44" style="fill:transparent"/><circle class="ring" cx="314" cy="27" r="14" style="${fill('chip')};stroke:var(--chip-line);stroke-width:1"/><path d="M308.4,33 C307.6,25.4 312,20.6 320.4,20.4 C320.6,28 316.4,33.4 308.4,33Z M308.4,33 L316.4,24.6" style="fill:none;stroke:var(--ink-top);stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round"/><circle id="herb-dot" cx="324.5" cy="17" r="3.6" style="${fill('gold-ui')};display:none"/></g>`;
+/* шестерёнка: кольцо с восемью зубцами. За ней звук, время суток, графика, экскурсия, обучение и «заново» */
 const GEAR=(()=>{let t='';for(let k=0;k<8;k++){const a=k*Math.PI/4,c=Math.cos(a),n=Math.sin(a);t+=`M${f1(352+c*6.3)},${f1(27+n*6.3)} L${f1(352+c*8.5)},${f1(27+n*8.5)} `;}
   return `<circle cx="352" cy="27" r="5.1" style="fill:none;stroke:var(--ink-top);stroke-width:2.5"/><path d="${t}" style="fill:none;stroke:var(--ink-top);stroke-width:2.7;stroke-linecap:butt"/>`;})();
-stat+=`<g id="gear" class="btn" role="button" tabindex="0" aria-label="Настройки"><rect x="335" y="5" width="40" height="44" style="fill:transparent"/><circle class="ring" cx="352" cy="27" r="14" style="${fill('chip')};stroke:var(--chip-line);stroke-width:1"/>${GEAR}</g>`;
+stat+=`<g id="gear" class="btn" role="button" tabindex="0" aria-label="Настройки"><title>Настройки</title><rect x="333" y="5" width="42" height="44" style="fill:transparent"/><circle class="ring" cx="352" cy="27" r="14" style="${fill('chip')};stroke:var(--chip-line);stroke-width:1"/>${GEAR}</g>`;
 stat+=`</g><g id="right-menu" class="desk-only" role="group" aria-label="Выбор фигур">
   <rect id="desk-right" class="desk-panel" x="393" y="256" width="184" height="348" rx="24" pointer-events="none"/>
   <g id="menu-can"></g></g>
@@ -853,6 +903,7 @@ function resize(){
   const fw=Math.round(w*710/390);
   if(lc.width!==lw||lc.height!==h||fc.width!==fw){lc.width=lw;fc.width=fw;lc.height=fc.height=h;}
   K=w/390;drawLights();
+  if(tourS)tourShow(true);
 }
 function fxTick(now){
   fxRaf=0;const dt=Math.min(.05,(now-fxLast)/1000||.016);fxLast=now;
@@ -1755,7 +1806,7 @@ function cloudLate(d){
   if(PURE.foreign(d)){PF.lock();return;}
   const cur=PURE.mergeSaves(localRec(),null),m=PURE.mergeSaves(cur,d,okRun);
   if(!m)return;
-  const idle=!acted&&!busy&&!drag&&(!modal||modal==='intro');
+  const idle=!acted&&!busy&&!drag&&(!modal||modal==='intro'||modal==='tour');
   const part=r=>JSON.stringify([r.run,r.mode,r.tut,r.daily]);
   if(idle&&part(m)!==part(cur)){applyRec(m);restore();}
   else{
@@ -1767,7 +1818,7 @@ function cloudLate(d){
 }
 /* читает сохранения из хранилища и ставит на экран то, что в них лежит: рекорд, гербарий, семя дня, обучение или недоигранный забег */
 function restore(){
-  const q=quiet;quiet=true;
+  const q=quiet;quiet=true;tourBack=null;
   best=+LS.get('orangery-best')||0;
   /* обучение показываем один раз; #tutorial в адресе включает его снова */
   seen=LS.get('orangery-tut')==='1';
@@ -1784,10 +1835,15 @@ function restore(){
     const d=savedRun&&loadRun(savedRun);if(d){store('orangery-run',savedRun);resume(d);}
     if(savedMode==='daily'&&!daily.done&&daily.run)startDaily();
     /* раз в день игра сама напоминает о семени: на пустой грядке карточкой, поверх недоигранного забега только подписью */
+    /* экскурсия показывается один раз и тем, кто прошёл обучение до её появления. Пока она идёт, напоминание о семени молчит и отметку не ставит:
+       две подсказки подряд — много, оно придёт при следующем запуске. Экскурсия, которую сняла пересборка экрана из облака, начинается снова */
+    const again=tourBack;tourBack=null;
+    const tourDue=!!again||LS.get('orangery-tour')!=='1'||location.hash==='#tour';
+    if(tourDue)setTimeout(()=>{if(!modal&&!acted)tourStart(again?again.first:true);},650);
     const kind=PURE.nudge({tut:seen,played:best>0||!!streak.last,done:daily.done,shown:LS.get('orangery-dp')===today(),inDaily:mode==='daily',hasRun:!!(d&&d.stats&&d.stats.moves>0)});
     if(kind)setTimeout(()=>{
       /* отметка ставится, только когда напоминание и правда показано; запуск мог повториться после ответа облака */
-      if(mode!=='free'||daily.done||tut||LS.get('orangery-dp')===today())return;
+      if(tourS||mode!=='free'||daily.done||tut||LS.get('orangery-dp')===today())return;
       const st=curStreak();
       if(kind==='card'){if(modal||busy||drag||over||acted)return;dailyCard();}
       else toast('семя дня ждёт'+(st?' · серия '+st:''));
@@ -1843,6 +1899,7 @@ function loadRun(raw){
 function clearUI(){
   busy=false;over=false;modal=null;drag=null;swap=false;dig=false;digG.innerHTML='';stuck=false;undoRec=null;overCard=null;stageQueue=[];gv++;runId++;
   overG.style.display='none';overG.innerHTML='';dragG.innerHTML='';fxG.innerHTML='';showPreview(null);
+  if(tourS){tourBack={first:tourS.first};tourEnd(true,true);}
 }
 function resume(d,msg,still){
   clearUI();grid=d.grid;tray=d.tray;cans=d.cans;shovels=d.shovels;adCans=d.adCans||0;stats=d.stats;dealt=d.dealt;rs=d.rs;score=d.score;
@@ -2272,7 +2329,8 @@ function intro(){
     +line(424,14.5,'over-ink','Собирайте одинаковые ростки по три:')+line(446,14.5,'over-ink','они сливаются в цветы.')
     +line(472,13.5,'over-muted','Сначала четыре коротких шага обучения.')+button('begin',498,'Начать','Начать обучение'));
 }
-/* настройки за шестерёнкой: звук, время суток, графика; правила, обучение заново и новый забег. В обучении только первые три и правила */
+/* настройки за шестерёнкой: звук, время суток, графика; экскурсия по экрану, обучение заново и новый забег.
+   Правила с 2 декабря открывает знак вопроса в верхней панели. В обучении панель на телефоне спрятана, поэтому там в карточке остаются первые три строки и правила */
 const TH_NAMES={dawn:'рассвет',day:'день',dusk:'закат',night:'ночь'};
 let armId='',armAt=0;
 function settingsCard(still){
@@ -2288,13 +2346,13 @@ function settingsCard(still){
     +cap(Y+154,'Время суток')+group('Время суток',seg('th:auto',50,Y+164,112,'по часам',themePref==='auto','Время суток: по часам')+ORDER.map((id,i)=>dot(id,195+i*42,Y+181,themePref===id)).join(''))
     +cap(Y+226,'Графика')+group('Графика',seg('gfx:0',50,Y+236,141,'полная',!lite,'Графика: полная')+seg('gfx:1',199,Y+236,141,'лёгкая',lite,'Графика: лёгкая'))
     +(tut?item('srules',50,Y+296,290,'Правила','Правила игры')
-         :(inD?item('srules',50,Y+296,290,'Правила','Правила игры'):item('srules',50,Y+296,141,'Правила','Правила игры')+item('sretut',199,Y+296,141,armId==='sretut'?'Нажмите ещё раз':'Обучение',armId==='sretut'?'Нажмите ещё раз: обучение начнётся, текущий забег сбросится':'Пройти обучение заново',armId==='sretut'))
+         :(inD?item('stour',50,Y+296,290,'Экскурсия','Экскурсия по экрану: что где находится'):item('stour',50,Y+296,141,'Экскурсия','Экскурсия по экрану: что где находится')+item('sretut',199,Y+296,141,armId==='sretut'?'Нажмите ещё раз':'Обучение',armId==='sretut'?'Нажмите ещё раз: обучение начнётся, текущий забег сбросится':'Пройти обучение заново',armId==='sretut'))
           +item('srestart',50,Y+340,290,armId==='srestart'?'Нажмите ещё раз':inD?'Выйти из семени дня':'Начать забег заново',armId==='srestart'?'Нажмите ещё раз: текущий забег сбросится':inD?'Выйти из семени дня в свободную игру':'Начать забег заново',armId==='srestart')
           +(armId?line(Y+394,13,'gold','текущий забег при этом сбросится'):''))
     +button('sdone',Y+(tut?350:404),'Готово','Закрыть настройки');
   showCard('settings',Y,tut?422:476,html,still);
 }
-/* правила: открываются из настроек в любой момент */
+/* правила: открываются знаком вопроса в верхней панели в любой момент; в обучении, пока панель спрятана, — из настроек */
 function rules(page){
   if(page){
     const item=(y,name,text)=>line(y,14.5,'over-ink',name,600)+line(y+18,12.5,'over-muted',text);
@@ -2325,6 +2383,187 @@ function rules(page){
     +line(506,14,'over-ink','Фигуры некуда ставить: конец забега.')
     +button('rnext',528,'Дальше','Вторая страница правил'));
 }
+
+/* ---------- экскурсия: прожектор обходит разделы экрана ----------
+   Свой слой #tour поверх всего. Затемнение — один контур с вырезом; вырез и золотая рамка переезжают от раздела к разделу, подсказка встаёт рядом.
+   Шесть остановок: грядка, лоток, инструменты, цели, счёт и вся верхняя строка разом.
+   Идёт один раз: после обучения вместо карточки «Дальше сами», а тем, кто прошёл обучение до её появления, при следующем запуске.
+   Повторить можно из настроек; #tour в адресе включает её сразу. Забег под ней не меняется */
+const tourEl=$('tour');
+const TOUR=[
+  /* тексты описывают, а не просят: под экскурсией нажатие ведёт дальше, а не в игру */
+  {id:'field',t:'Грядка',a:'Сюда перетаскивают фигуры из\u00A0лотка.\nКогда ставить некуда, забег кончается.'},
+  {id:'tray',t:'Лоток',a:'Три фигуры на\u00A0выбор.\nНажатие на\u00A0фигуру поворачивает её.'},
+  /* по строке на каждую плашку, слева направо, как они стоят в ряду. На десктопе отмена живёт в левой панели и подписана словами */
+  {id:'tools',t:'Инструменты',a:()=>'Лейка меняет фигуру в\u00A0лотке.\nЛопатка выкапывает растение.'+(desktop?'':'\nОтмена возвращает ход.')},
+  {id:'goals',t:'Цели',a:'Три задачи на\u00A0забег.\nЗа\u00A0каждую выполненную цель: лейка.'},
+  {id:'score',t:()=>mode==='daily'?'Счёт':'Счёт и ступень',a:()=>mode==='daily'?'Очки за\u00A0слияния и\u00A0цепочки.\nВ\u00A0семени дня все ступени открыты.':'Очки открывают ступени.\nКаждая ступень добавляет новое.'},
+  {id:'top',t:'Кнопки сверху',a:'Семя дня: одна раздача на\u00A0всех.\nЗнак вопроса: правила игры.\nЛист: гербарий находок.\nШестерёнка: настройки.'}
+];
+let tourS=null,tourCtx=null,tourBack=null;
+const tourVal=v=>typeof v==='function'?v():v;
+function tourMeasure(str){
+  if(tourCtx===null){try{tourCtx=document.createElement('canvas').getContext('2d')||false;}catch(e){tourCtx=false;}
+    if(tourCtx)tourCtx.font='15px '+(getComputedStyle(document.documentElement).getPropertyValue('--font-game')||'sans-serif');}
+  return tourCtx?tourCtx.measureText(str).width:str.length*8;
+}
+/* раздел в единицах поля. Считается по живым элементам, поэтому телефон, десктоп и срезанное окно дают верное место без отдельных таблиц */
+function tourBox(id){
+  const m=game.getScreenCTM();if(!m||!m.a||!m.d)return null;
+  const join=els=>{let b=null;for(const el of els){if(!el)continue;const r=el.getBoundingClientRect();if(!r.width||!r.height)continue;
+      const x=(r.left-m.e)/m.a,y=(r.top-m.f)/m.d,x1=(r.right-m.e)/m.a,y1=(r.bottom-m.f)/m.d;
+      b=b?{x:Math.min(b.x,x),y:Math.min(b.y,y),x1:Math.max(b.x1,x1),y1:Math.max(b.y1,y1)}:{x,y,x1,y1};}
+    return b&&{x:b.x,y:b.y,w:b.x1-b.x,h:b.y1-b.y};};
+  const ring=i=>{const el=$(i);return el&&(el.querySelector('.ring')||el);};
+  if(id==='field')return {x:BX-12,y:BY-12,w:BW+24,h:BW+24};
+  if(id==='tray'){const a=slotBox(0),b=slotBox(2);return {x:a.x,y:a.y,w:b.x+b.w-a.x,h:b.y+b.h-a.y};}
+  if(id==='tools')return join([ring('can'),ring('shovel'),desktop?null:ring('undo')]);
+  if(id==='goals')return join([...goalsG.querySelectorAll('.ring'),desktop?$('desk-goal-title'):null]);
+  if(id==='score')return join([$('score-group')]);
+  /* на десктопе в верхней строке стоит и вывеска: вырез берёт её целиком, иначе рамка режет буквы */
+  if(id==='top')return join([ring('seed'),ring('help'),ring('herb'),ring('gear'),desktop?$('desk-sign'):null]);
+  return null;
+}
+/* слой встаёт точно на игровое поле; видимая область нужна, чтобы вырез и подсказка не уходили за край окна */
+function tourView(){
+  const g=game.getBoundingClientRect(),sr=stage.getBoundingClientRect(),m=game.getScreenCTM(),st=tourEl.style;
+  if(!m||!m.a||!m.d||!g.width)return null;
+  st.left=(g.left-sr.left).toFixed(2)+'px';st.top=(g.top-sr.top).toFixed(2)+'px';st.width=g.width.toFixed(2)+'px';st.height=g.height.toFixed(2)+'px';
+  return {x0:(sr.left-m.e)/m.a,x1:(sr.right-m.e)/m.a,y0:(sr.top-m.f)/m.d,y1:(sr.bottom-m.f)/m.d};
+}
+function tourPaint(h){
+  const d=$('tdim'),t=$('tring');if(!d||!t)return;
+  const r=Math.max(0,Math.min(h.r,h.w/2,h.h/2)),x=h.x,y=h.y,x1=h.x+h.w,y1=h.y+h.h,n=v=>v.toFixed(2);
+  d.setAttribute('d',`M-6000,-6000H6390V6844H-6000Z M${n(x+r)},${n(y)}H${n(x1-r)}A${n(r)},${n(r)} 0 0 1 ${n(x1)},${n(y+r)}V${n(y1-r)}A${n(r)},${n(r)} 0 0 1 ${n(x1-r)},${n(y1)}H${n(x+r)}A${n(r)},${n(r)} 0 0 1 ${n(x)},${n(y1-r)}V${n(y+r)}A${n(r)},${n(r)} 0 0 1 ${n(x+r)},${n(y)}Z`);
+  t.setAttribute('x',n(x));t.setAttribute('y',n(y));t.setAttribute('width',n(h.w));t.setAttribute('height',n(h.h));t.setAttribute('rx',n(r));
+}
+/* вырез переезжает с быстрым началом и мягкой посадкой: 280 мс на соседний раздел, до 440 через весь экран.
+   Отсчёт идёт с первого кадра, а не с нажатия: иначе работа по расстановке подсказки съедала бы начало пути, и вырез прыгал бы.
+   Новый шаг посреди пути продолжает движение с того места, где вырез сейчас */
+function tourMove(to,instant){
+  cancelAnimationFrame(tourS.raf);
+  const a=tourS.cur;
+  if(instant||!a||RM||document.hidden){tourS.cur=to;tourPaint(to);return;}
+  const dist=Math.hypot(to.x+to.w/2-a.x-a.w/2,to.y+to.h/2-a.y-a.h/2),D=Math.min(440,Math.max(280,240+dist*.35)),S=tourS;
+  let t0=0;
+  const step=now=>{
+    if(tourS!==S)return;
+    if(!t0)t0=now;
+    const q=Math.max(0,Math.min(1,(now-t0)/D)),e=1-Math.pow(1-q,3),L=(u,v)=>u+(v-u)*e;
+    S.cur={x:L(a.x,to.x),y:L(a.y,to.y),w:L(a.w,to.w),h:L(a.h,to.h),r:L(a.r,to.r)};
+    tourPaint(S.cur);
+    if(q<1)S.raf=requestAnimationFrame(step);
+  };
+  S.raf=requestAnimationFrame(step);
+}
+/* одна остановка: вырез вокруг раздела и подсказка. instant — без движения (первый кадр, поворот экрана, изменение окна) */
+function tourShow(instant){
+  const view=tourView();if(!view)return;
+  /* раздел мог пропасть после смены раскладки: остановки пересчитываются, экскурсия остаётся на ближайшей */
+  if(!tourOk(tourS.list[tourS.n])){tourS.list=TOUR.filter(tourOk);if(!tourS.list.length){tourEnd(true,true);return;}tourS.n=Math.min(tourS.n,tourS.list.length-1);}
+  const S=tourS.list[tourS.n],N=tourS.list.length,n=tourS.n,last=n===N-1,k=desktop?.75:1,W=desktop?272:318;
+  const box=tourBox(S.id);
+  const hole=PURE.tourHole(box,box.w>200&&box.h>80?8:6,view);hole.r=Math.min(30,hole.w/2,hole.h/2);
+  const title=tourVal(S.t),lines=PURE.wrap(tourVal(S.a),W-36,tourMeasure),yb=71+20*(lines.length-1)+17,H=yb+38+15;
+  /* пока есть «пропустить», кнопка стоит справа; на последней остановке она одна и встаёт по центру */
+  const go=last?(tourS.first?'Играть':'Готово'):'Дальше',bw=last?132:106,bx=last?(W-bw)/2:W-18-bw;
+  const html=`<rect width="${W}" height="${H}" rx="24" style="fill:${u('over')};stroke:var(--over-line);stroke-width:1.2"/>
+    <g>
+    <text x="${W/2}" y="25" text-anchor="middle" style="font-size:12px;${fill('over-muted')}">экскурсия, ${n+1} из ${N}</text>
+    <text x="${W/2}" y="48" text-anchor="middle" style="font-size:17px;font-weight:600;${fill('over-ink')}">${title}</text>`
+    +lines.map((t,i)=>`<text x="${W/2}" y="${71+20*i}" text-anchor="middle" style="font-size:15px;${fill('over-ink')}">${t}</text>`).join('')+'</g>'
+    +(last?'':`<g id="tskip" class="btn" role="button" tabindex="0" aria-label="Пропустить экскурсию"><rect class="ring" x="8" y="${yb-3}" width="102" height="44" rx="22" style="fill:transparent"/><text class="link" x="22" y="${yb+24}" style="font-size:14px;${fill('over-muted')}">пропустить</text></g>`)
+    +`<g id="tnext" class="btn" role="button" tabindex="0" aria-label="${last?(tourS.first?'Закончить экскурсию и играть':'Закончить экскурсию'):'Дальше: '+tourVal(tourS.list[n+1].t)}"><rect x="${bx-6}" y="${yb-3}" width="${bw+12}" height="44" style="fill:transparent"/><rect class="ring" x="${bx}" y="${yb}" width="${bw}" height="38" rx="19" style="${fill('b')}"/><text x="${bx+bw/2}" y="${yb+24.5}" text-anchor="middle" style="font-size:15px;font-weight:600;${fill('dark')}">${go}</text></g>`;
+  const p=PURE.tourPlace(hole,W*k,H*k,desktop?view:{x0:28,x1:362,y0:view.y0,y1:view.y1},desktop);
+  const bub=$('tbub'),anim=!instant&&!RM&&!document.hidden,had=tourEl.contains(document.activeElement);
+  /* прежняя подсказка растворяется копией на своём месте, новая проявляется у следующего раздела, когда вырез уже в пути */
+  if(anim&&bub.firstChild){
+    const gh=bub.cloneNode(true);gh.removeAttribute('id');gh.setAttribute('aria-hidden','true');gh.style.pointerEvents='none';
+    gh.querySelectorAll('[id],[tabindex]').forEach(el=>{el.removeAttribute('id');el.removeAttribute('tabindex');});
+    bub.before(gh);gh.animate([{opacity:1},{opacity:0}],{duration:100,easing:'ease-out',fill:'forwards'});setTimeout(()=>gh.remove(),120);
+  }
+  bub.setAttribute('transform',`translate(${f1(p.x)},${f1(p.y)}) scale(${k})`);
+  bub.innerHTML=`<g id="tbin">${html}</g>`;
+  if(anim)$('tbin').animate([{opacity:0,transform:'translateY(8px)'},{opacity:1,transform:'translateY(0)'}],{duration:260,delay:100,easing:'cubic-bezier(.2,.8,.2,1)',fill:'backwards'});
+  /* программам чтения с экрана шаг объявляет постоянная строка: заново вставленную подсказку они не читают */
+  const live=$('tlive');if(live)live.textContent=`Экскурсия, ${n+1} из ${N}. ${title}. ${lines.join(' ')}`;
+  /* первый кадр: вырез шире раздела и сходится к нему, как наводка прожектора */
+  if(!tourS.cur&&!instant){tourS.cur={x:hole.x-22,y:hole.y-22,w:hole.w+44,h:hole.h+44,r:hole.r+12};tourPaint(tourS.cur);}
+  tourMove(hole,instant);
+  /* пересчёт под новое окно шагом не считается: иначе полоса адреса, которая прячется и выезжает, глотала бы нажатия */
+  if(!instant)tourS.at=performance.now();
+  if(had){const f=$('tnext');if(f)try{f.focus({preventScroll:true});}catch(e){}}
+}
+const tourOk=st=>{const b=tourBox(st.id);return !!b&&b.w>4&&b.h>4;};
+function tourStart(first){
+  if(tourS||busy||drag||pend||over||tut||!booted)return false;
+  if(dig)setDig(false);
+  const list=TOUR.filter(tourOk);
+  if(!list.length||!tourView())return false;
+  /* открытая карточка настроек убирается без сообщения площадке: игра как стояла на паузе, так и стоит */
+  overG.style.display='none';overG.innerHTML='';swap=false;
+  modal='tour';syncPlay();
+  tourS={n:0,list,first:!!first,cur:null,raf:0,at:0,back:document.activeElement};
+  try{
+    if(tourEl.getAnimations)tourEl.getAnimations().forEach(a=>a.cancel());
+    tourEl.innerHTML=`<rect x="-6000" y="-6000" width="12390" height="12844" style="fill:transparent"/><path id="tdim" fill-rule="evenodd" style="${fill('black')};opacity:.62"/><rect id="tring" class="made pulse" style="pointer-events:none"/><text id="tlive" aria-live="polite" style="opacity:0;pointer-events:none"></text><g id="tbub"></g>`;
+    tourEl.style.display='block';tourEl.style.pointerEvents='';
+    if(!RM)tourEl.animate([{opacity:0},{opacity:1}],{duration:240,easing:'ease-out'});
+    tourShow(false);
+  }catch(e){
+    /* экскурсия не собралась (старый браузер): игра не должна остаться под невидимым слоем, и предлагать её снова незачем */
+    tourS=null;modal=null;syncPlay();tourEl.style.display='none';tourEl.innerHTML='';put('orangery-tour','1');
+    return false;
+  }
+  /* фокус уходит в экскурсию: с клавиатуры и из программы чтения с экрана она иначе остаётся за спиной */
+  const f=$('tnext');if(f)try{f.focus({preventScroll:true});}catch(e){}
+  return true;
+}
+/* двойное нажатие не должно пролистывать остановку непрочитанной: 220 мс после смены шага нажатия не считаются */
+function tourNext(){
+  if(!tourS||performance.now()-tourS.at<220)return;
+  SND.play('ui');
+  if(tourS.n>=tourS.list.length-1){tourEnd();return;}
+  tourS.n++;tourShow(false);
+}
+function tourPrev(){
+  if(!tourS||tourS.n<1)return;
+  SND.play('ui');tourS.n--;tourShow(false);
+}
+/* конец или пропуск: больше сама не показывается. now — убрать сразу, без растворения.
+   keep — экскурсию снял не игрок (облако принесло забег с другого устройства, и экран собран заново): отметка не ставится, она начнётся снова */
+function tourEnd(now,keep){
+  if(!tourS)return;
+  /* фокус возвращается туда, где был; строки настроек, из которой экскурсию открыли, уже нет, тогда на шестерёнку */
+  const b0=tourS.back,back=b0&&b0.isConnected&&b0!==document.body?b0:tourS.first?null:$('gear');
+  cancelAnimationFrame(tourS.raf);tourS=null;if(!keep)put('orangery-tour','1');
+  if(back&&tourEl.contains(document.activeElement))try{back.focus({preventScroll:true});}catch(e){}
+  if(modal==='tour'){modal=null;syncPlay();}
+  const done=()=>{if(tourS)return;tourEl.style.display='none';tourEl.innerHTML='';};
+  if(now||RM||document.hidden){done();return;}
+  tourEl.style.pointerEvents='none';
+  const a=tourEl.animate([{opacity:1},{opacity:0}],{duration:160,easing:'ease-out',fill:'forwards'});
+  /* слой убирается и по таймеру: в окне, где анимации стоят (страница в фоне), он иначе остался бы висеть */
+  const fin=()=>{if(tourS)return;done();a.cancel();};
+  a.onfinish=fin;setTimeout(fin,240);
+}
+/* нажатие в любом месте ведёт дальше: и на кнопку, и на затемнение, и на сам подсвеченный раздел. Отдельно только «пропустить» */
+tourEl.addEventListener('click',e=>{
+  if(!tourS||paused)return;
+  if(e.target.closest('#tskip')){SND.play('ui');tourEnd();return;}
+  /* привычка щёлкать дважды: второй щелчок пары не листает, даже если пришёл позже 220 мс. Третий и дальше считаются */
+  if(e.detail===2)return;
+  tourNext();
+});
+window.addEventListener('keydown',e=>{
+  if(!tourS||paused||e.ctrlKey||e.metaKey||e.altKey)return;
+  const onSkip=e.target&&e.target.closest&&e.target.closest('#tskip');
+  if(e.key==='Escape'||(onSkip&&(e.key==='Enter'||e.key===' '))){e.preventDefault();e.stopPropagation();SND.play('ui');tourEnd();}
+  else if(e.key==='ArrowRight'||e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();if(!e.repeat)tourNext();}
+  else if(e.key==='ArrowLeft'){e.preventDefault();e.stopPropagation();if(!e.repeat)tourPrev();}
+  /* Tab ходит только по кнопкам экскурсии: под затемнением кнопки игры не видны */
+  else if(e.key==='Tab'){const f=[$('tnext'),$('tskip')].filter(Boolean);if(f.length){e.preventDefault();e.stopPropagation();const i=f.indexOf(document.activeElement);try{f[(i+(e.shiftKey?-1:1)+2*f.length)%f.length].focus({preventScroll:true});}catch(err){}}}
+},true);
 
 /* ---------- обучение: четыре шага на живой грядке ---------- */
 const TUT=[
@@ -2389,12 +2628,8 @@ function tutDone(){
 }
 function tutFinish(){tut=null;if(!LS.get('orangery-stages'))store('orangery-stages',[]);store('orangery-tut','1');tutG.innerHTML='';renderLabel();}
 function tutEnd(){
-  tutFinish();start();
-  showCard('tutend',290,236,line(338,21,'over-ink','Дальше сами',600)
-    +line(374,14,'over-ink','Новое в игре появляется постепенно,')
-    +line(396,14,'over-ink','по ступеням.')
-    +line(424,14,'over-ink','Фигуры некуда ставить: конец забега.')
-    +button('play',448,'Играть','Начать игру'));
+  /* вместо карточки «Дальше сами»: экскурсия по разделам настоящего экрана. Про ступени и конец забега говорят её остановки */
+  tutFinish();start();tourStart(true);
 }
 
 /* ---------- перетаскивание ---------- */
@@ -2504,6 +2739,8 @@ function act(el){
     return;
   }
   if(el.id==='srules'){rules();return;}
+  if(el.id==='help'){if(!busy&&!drag&&!pend&&!over&&!modal)rules();return;}
+  if(el.id==='stour'){if(!busy){armId='';tourStart(false);}return;}
   if(el.id==='sretut'||el.id==='srestart'){
     if(busy||(el.id==='sretut'&&mode==='daily'))return;
     if(el.id==='srestart'&&mode==='daily'){acted=true;closeCard();if(daily.done)between(exitDaily);else exitDaily();return;}
@@ -2543,7 +2780,7 @@ function act(el){
   }
   if(el.id==='free'){between(exitDaily);return;}
   if(el.id==='begin'){tutStart();return;}
-  if(el.id==='skip'){if(tut&&!busy){tutFinish();start();}return;}
+  if(el.id==='skip'){if(tut&&!busy){tutFinish();put('orangery-tour','1');start();}return;}
   /* выход из семени дня: плашка справа от счёта на телефоне, плашка или ссылка в левой панели на десктопе */
   if(el.id==='restart'||el.id==='dexit'){
     if(busy||tut||mode!=='daily')return;
@@ -2661,7 +2898,7 @@ window.__orangery={LS,localRec,PF,adState,setLastAd:v=>{lastAdAt=v;},setAdFails:
 <!--orangery-build-->
 <div id="orangery-build-label" aria-hidden="true" style="position:fixed;left:8px;bottom:6px;z-index:50;pointer-events:none;font:11px/1.4 system-ui,sans-serif;color:rgba(255,255,255,.85);background:rgba(0,0,0,.38);padding:1px 7px;border-radius:8px"></div>
 <script>/*orangery-update*/(function(){
-var cur='de1e167',at='2026-12-01T05:53:52Z',el=document.getElementById('orangery-build-label');
+var cur='a668264',at='2026-12-02T05:39:00Z',el=document.getElementById('orangery-build-label');
 try{var d=new Date(at),z=function(v){return String(v).padStart(2,'0')};el.textContent='сборка '+cur+' · '+z(d.getDate())+'.'+z(d.getMonth()+1)+' '+z(d.getHours())+':'+z(d.getMinutes());}catch(e){el.textContent='сборка '+cur;}
 function check(){
   fetch(location.pathname+'?build-check='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():''}).then(function(t){
