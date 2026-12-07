@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <title>Оранжерея: прототип забега</title>
-<meta name="orangery-build" content="5db6fb9 2026-12-02T20:03:17Z">
+<meta name="orangery-build" content="c53ba55 2026-12-07T05:01:19Z">
 <style>
 /* «Оранжерея», черновой прототип забега. Стиль по orangery/design.md, эталон mockups/styles-v2.html. */
 :root{
@@ -373,6 +373,25 @@ const PURE=(()=>{
   const taskMedal=(t,moves)=>{const v=num(moves);return v<=t.gold?3:v<=t.silver?2:1;};
   const taskPace=(t,moves)=>{const v=num(moves);return v<t.gold?{m:3,left:t.gold-v}:v<t.silver?{m:2,left:t.silver-v}:{m:1,left:0};};
   const thou=n=>String(n).replace(/\B(?=(\d{3})+(?!\d))/g,' ');
+  /* подпись темпа на плашке у счёта: сколько ходов осталось на лучшую ещё возможную медаль. Число всегда со словом «ходов»:
+     «золото: ещё 9» читали как девять золотых. «Ещё» отличает остаток от порога на карточке («до 15 ходов») */
+  const paceText=(t,moves)=>{const pc=taskPace(t,moves);return pc.m>1?MEDAL_NAMES[pc.m-1]+': ещё '+pc.left+' '+movesWord(pc.left):'ходов: '+num(moves);};
+  /* итог попытки на той же плашке записан иначе, чем темп: «за» — потрачено, «ещё» — осталось */
+  const tryText=(ok,medal,moves)=>ok?MEDAL_NAMES[num(medal)-1]+' за '+num(moves)+' '+movesWord(moves):'ходов: '+num(moves);
+  /* карточка задания: цель показана рецептом. Слева n одинаковых растений ступени st, справа то, что из них выходит
+     (ступень или 'pts' — очки), cap — подпись под картинкой. Незнакомая цель остаётся без картинки */
+  function taskRecipe(t){
+    return t.type==='buds'?{n:3,st:1,out:2,cap:'три одинаковых ростка — один бутон'}
+      :t.type==='flowers'?{n:3,st:2,out:3,cap:'три одинаковых бутона — один цветок'}
+      :t.type==='lotus'?{n:3,st:3,out:4,cap:'три цветка рядом — один лотос'}
+      :t.type==='big'?{n:4,st:1,out:2,cap:'соедините сразу четыре одинаковых'}
+      :t.type==='score'?{n:3,st:1,out:'pts',cap:'очки приносит каждое слияние'}:null;
+  }
+  /* медали на карточке идут по возрастанию: бронза за само выполнение, серебро и золото — за число ходов */
+  const taskMedals=t=>[{m:1,cap:'за выполнение'},{m:2,cap:'до '+movesUpTo(t.silver)},{m:3,cap:'до '+movesUpTo(t.gold)}];
+  /* полоса недели на карточке — только когда в ней есть что показать: сыгранный день или идущая серия.
+     Новичку семь пустых кружков ничего не говорят и читаются как шесть пропусков */
+  const weekShown=(w,streak)=>num(streak)>0||w.some(d=>d.medal!==null);
   function taskLabel(t){const n=t.n;
     return t.type==='buds'?n+' '+plural(n,['бутон','бутона','бутонов']):t.type==='flowers'?n+' '+plural(n,['цветок','цветка','цветков'])
       :t.type==='lotus'?n+' '+plural(n,['лотос','лотоса','лотосов']):t.type==='combo'?'цепочка ×'+n:t.type==='score'?thou(n)+' '+ptsWord(n)
@@ -483,7 +502,7 @@ const PURE=(()=>{
     }
     return out;
   }
-  return {tourHole,tourPlace,wrap,histNorm,histAdd,week,dayShift,SC_WAIT,shortcutOffer,plural,ptsWord,movesWord,movesUpTo,taskKeep,MEDAL_NAMES,legacyMedal,TASKS,dayNum,taskOf,taskMedal,taskPace,taskLabel,recLine,nextLine,nudge,leftText,mergeSaves,foreign,adGate,canOffer,AD_GAP,AD_CANS,AD_FAILS,fit,shareText,SHOVEL_MAX,SHOVEL_CHAIN,earnsShovel,shovelsOf,digsNeeded,rescue,adOpen,adTool,canUndo,STAGES,stageOf,stageSpan,stageEvents,stageNew,stageWeeds,stageGoals,stageBig,goalPool,groupOf,plan,wild};
+  return {tourHole,tourPlace,wrap,histNorm,histAdd,week,dayShift,SC_WAIT,shortcutOffer,plural,ptsWord,movesWord,movesUpTo,taskKeep,MEDAL_NAMES,legacyMedal,TASKS,dayNum,taskOf,taskMedal,taskPace,paceText,tryText,taskRecipe,taskMedals,weekShown,taskLabel,recLine,nextLine,nudge,leftText,mergeSaves,foreign,adGate,canOffer,AD_GAP,AD_CANS,AD_FAILS,fit,shareText,SHOVEL_MAX,SHOVEL_CHAIN,earnsShovel,shovelsOf,digsNeeded,rescue,adOpen,adTool,canUndo,STAGES,stageOf,stageSpan,stageEvents,stageNew,stageWeeds,stageGoals,stageBig,goalPool,groupOf,plan,wild};
 })();
 /*</pure>*/
 /* хранилище данных игрока: память и зеркало в localStorage. Если localStorage недоступен, игра живёт на памяти и облаке */
@@ -1356,16 +1375,18 @@ function setScore(v,bump){
 }
 function setBest(){
   const inD=mode==='daily'&&!!stats;
-  /* в задании дня плашка считает ходы до лучшей ещё возможной медали: «золото: ещё 17», потом «серебро: ещё 5», потом просто ходы */
+  /* в задании дня плашка считает ходы до лучшей ещё возможной медали: «золото: ещё 17 ходов», потом «серебро: ещё 5 ходов», потом просто ходы */
   const t=$('best');
-  /* после конца попытки — её итог: «золото: 24 хода» или просто ходы неудачной */
-  if(inD&&over&&lastTry)t.textContent=lastTry.ok?MEDAL_ONE[lastTry.medal-1]+': '+lastTry.moves+' '+PURE.movesWord(lastTry.moves):'ходов: '+lastTry.moves;
-  else if(inD){const pc=PURE.taskPace(dTask(),stats.moves);t.textContent=pc.m>1?MEDAL_ONE[pc.m-1]+': ещё '+pc.left:'ходов: '+stats.moves;}
+  /* после конца попытки — её итог: «золото за 24 хода» или просто ходы неудачной */
+  if(inD&&over&&lastTry)t.textContent=PURE.tryText(lastTry.ok,lastTry.medal,lastTry.moves);
+  else if(inD)t.textContent=PURE.paceText(dTask(),stats.moves);
   else t.textContent='рекорд '+fmt(best);
   $('best-chip').style.display=inD||best>0?'':'none';
   /* плашка растягивается по подписи: «рекорд 12 500» и «до серебра 240» шире обычных 104 */
   let tl=0;try{tl=t.getComputedTextLength();}catch(e){}
   if(!tl)tl=t.textContent.length*7.4;
+  /* в задании плашка не должна дойти до счёта: трёхзначный счёт начинается у x≈165, плашка кончается на 47+длина подписи */
+  t.style.fontSize='14px';try{tl=t.getComputedTextLength()||tl;}catch(e){}if(inD&&!desktop&&tl>112){t.style.fontSize=f1(14*112/tl)+'px';tl=112;}
   const w=desktop?104:Math.max(104,Math.ceil(tl)+26);
   t.setAttribute('x',f1(21+w/2));$('best-chip').querySelector('.ring').setAttribute('width',w);
 }
@@ -1476,7 +1497,7 @@ function stageCard(){
     :n===3?seedArt(195,Y+92,1.9)
     :n===4?`<g transform="translate(164,${Y+58})">${weedArt()}</g>`
     :mini(120,Y+70,'r',1)+mini(160,Y+70,'y',1)+`<g transform="translate(205,${Y+56}) scale(.95)">${plant('b',1)}</g>`;
-  showCard('stage',Y,h,line(Y+40,12.5,'over-muted',`ступень ${n} из ${PURE.STAGES.length}`)+art
+  showCard('stage',Y,h,line(Y+40,12.5,'over-muted',mode==='daily'?'новое на грядке':`ступень ${n} из ${PURE.STAGES.length}`)+art
     +line(Y+152,21,'over-ink',C[0],600)+C[1].map((t,i)=>line(Y+182+i*22,14.5,'over-ink',t)).join('')
     +button('stageok',Y+h-78,'Понятно','Закрыть и играть дальше'));
 }
@@ -1717,9 +1738,13 @@ function renderEvt(how){
   evtG.innerHTML=`<g><g transform="translate(${mx(ev.bfly.i)+17},${my(ev.bfly.i)-21})">${BFLY}</g></g>`;
   if(how==='in'&&!RM)evtG.firstChild.animate([{transform:'translate(120px,-210px)',opacity:0},{transform:'translate(0,0)',opacity:1}],{duration:1000,easing:'cubic-bezier(.2,.8,.3,1)'});
 }
+/* в задании дня карточка новинки открывается не до первого хода, а когда новинка и правда видна: бабочка села на цветок,
+   золотое семя легло в лоток. Раньше две карточки подряд сразу после «Начать» стояли между игроком и первым ходом.
+   Очередь покажет карточку в конце этого же хода; если её сбросит перезагрузка, продолжение попытки ставит её в очередь снова */
+const lateStage=n=>{if(mode==='daily'&&seenStages().indexOf(n)<0&&stageQueue.indexOf(n)<0)stageQueue.push(n);};
 function giveGold(){
   const k=tray.findIndex(p=>!p);if(k<0)return;
-  tray[k]=mkPiece([[0,0,'g',0]]);tray[k].id=-1;ev.gold=false;renderTray();
+  tray[k]=mkPiece([[0,0,'g',0]]);tray[k].id=-1;ev.gold=false;renderTray();lateStage(3);
   const el=trayG.querySelector(`[data-slot="${k}"]`);if(el&&!RM)el.animate([{opacity:0,transform:'translateY(14px)'},{opacity:1,transform:'translateY(0)'}],{duration:300,easing:'ease-out'});
 }
 /* после каждого хода: бабочка ждёт шесть ходов, подарок ждёт свободного места в лотке, раз в 7–10 ходов случается новое событие */
@@ -1744,7 +1769,9 @@ function eventsTick(){
      Когда одна новинка пришла, а другая ещё ждёт, следующее событие случится через три хода */
   const due=(ev.intro||'').split('').filter(t=>allow.indexOf(t)>=0);
   order=due.concat(order.filter(t=>due.indexOf(t)<0));
-  const came=t=>{if((ev.intro||'').indexOf(t)<0)return;ev.intro=ev.intro.replace(t,'');if(ev.intro)ev.next=stats.moves+3;};
+  const came=t=>{
+    if(t==='b')lateStage(2);
+    if((ev.intro||'').indexOf(t)<0)return;ev.intro=ev.intro.replace(t,'');if(ev.intro)ev.next=stats.moves+3;};
   for(const type of order){
     if(type==='b'&&!ev.bfly&&plants.length){ev.bfly={i:plants[(R()*plants.length)|0],left:6};came('b');renderEvt('in');toast('бабочка: её цветок даст ×2');SND.play('level');return;}
     if(type==='w'&&weeds<PURE.stageWeeds(st)&&empties.length>=8){const i=empties[(R()*empties.length)|0];grid[i]={sp:'x',st:0};gv++;came('w');renderCell(i,'pop');toast('сорняк: уберите слиянием рядом');SND.play('back');return;}
@@ -2103,15 +2130,25 @@ function weekStrip(y){
   });
   return `<g role="img" aria-label="Семь дней. ${say.join('; ')}">${h}</g>`;
 }
+/* медаль задания — розетка, как на выставке цветов: цветок недели цвета медали и две ленты под ним.
+   Ленты отличают награду от монеты: «золото» и «серебро» одним словом читали как валюту */
+const medalArt=(x,y,m,k)=>`<g transform="translate(${x},${y}) scale(${k})"><path d="M-5.6,3 L-8.6,17.6 L-4.7,14.7 L-1.6,17.9 L1,5Z M5.6,3 L8.6,17.6 L4.7,14.7 L1.6,17.9 L-1,5Z" style="fill:var(--medal${m});stroke:var(--petal-rim);stroke-width:.6;stroke-linejoin:round;opacity:.74"/>${weekFlower(m)}</g>`;
+/* рецепт цели картинкой, тем же рядом, что в правилах: одинаковые растения, стрелка, результат (растение или звезда очков) */
+function recipeArt(rc,y){
+  const sp=rc.st===2?'y':'r',x0=195-(rc.n*40+61)/2,cx=x0+(rc.n-1)*40+45,rx=cx+19;let h='';
+  for(let i=0;i<rc.n;i++)h+=mini(f1(x0+i*40),y,sp,rc.st);
+  h+=chev(f1(cx),y+13)+(rc.out==='pts'?`<g transform="translate(${f1(rx+18.6)},${y+19}) scale(1.9)"><path d="${STAR}" style="${fill('gold')}"/></g>`:mini(f1(rx),y,rc.out===4?'w':sp,rc.out));
+  return `<g role="img" aria-label="${rc.cap}">${h}</g>`;
+}
 function dailyCard(){
   rollDaily();
-  const T=176,t=dTask(),mw=PURE.movesWord,st=curStreak(),sl=st?'серия: '+st+' '+plural(st,['день','дня','дней']):'',r=daily.done?daily.result:null;
+  let T=176;const t=dTask(),mw=PURE.movesWord,st=curStreak(),sl=st?'серия: '+st+' '+plural(st,['день','дня','дней']):'',r=daily.done?daily.result:null;
   /* попытка идёт: игрок в ней сейчас или вышел из неё в свободную игру */
   const going=mode==='daily'?!over:!!daily.run;
   /* под полосой недели: серия держится на прощённом дне, иначе вчерашняя медаль */
-  const yd=PURE.week(hist,daily.date)[5],threat=!daily.done&&st>0&&dayDiff(streak.last,today())===2;
-  const note=threat?line(T+211,13,'gold','вчера пропуск: сегодня серия ещё держится'):yd.medal?line(T+211,13,'over-muted','вчера: '+MEDAL_ONE[yd.medal-1]):'';
-  let body,h;
+  const wk=PURE.week(hist,daily.date),yd=wk[5],threat=!daily.done&&st>0&&dayDiff(streak.last,today())===2;
+  let note=threat?line(T+211,13,'gold','вчера пропуск: сегодня серия ещё держится'):yd.medal?line(T+211,13,'over-muted','вчера: '+MEDAL_ONE[yd.medal-1]):'';
+  let body,h,strip=true,sub=dateRu(daily.date);
   if(r){
     /* выполнено: лучший результат дня, медаль и сколько нужно для следующей, серия, отсчёт до нового задания */
     const nx=r.medal===1?t.silver:t.gold;
@@ -2123,14 +2160,30 @@ function dailyCard(){
     body=rows.join('')+button('dclose',y+20,'Закрыть','Закрыть')+(more?linkBtn(more[0],y+105,more[1],more[2],'gold'):'')
       +linkBtn('share',y+(more?147:105),'Поделиться результатом','поделиться результатом');h=y+(more?171:129)-T;
   }else{
-    /* ещё не выполнено: само задание крупно, медали за скорость, обещание тех же фигур в каждой попытке */
-    body=line(T+248,17,'over-ink',goalText(t),600)
-      +line(T+274,13.5,'over-muted','золото — до '+PURE.movesUpTo(t.gold)+', серебро — до '+t.silver)
-      +line(T+296,13,'over-muted','Попыток сколько угодно, фигуры те же.')
-      +line(T+320,sl?14:13,sl?'gold':'over-muted',sl||'Выполняйте каждый день, чтобы росла серия.')
-      +button('dplay',T+340,going?'Продолжить':'Начать',going?'Продолжить задание дня':'Начать задание дня')+linkBtn('dclose',T+425,'Не сейчас','не сейчас');h=449;
+    /* ещё не выполнено. Карточку видит и тот, кто вчера прошёл одно обучение, поэтому она отвечает на три вопроса без знания правил:
+       что сделать (цель и её рецепт картинкой), что за это будет (три медали-розетки с порогами ходов), чем рискую (ничем: попыток сколько угодно).
+       Полоса недели — только тем, у кого в ней уже что-то есть; серия стоит под ней одной строкой */
+    strip=PURE.weekShown(wk,st);T=strip?124:170;
+    if(strip)note=threat?line(T+211,13,'gold','вчера пропуск: сегодня серия ещё держится'):sl?line(T+211,13,'gold',sl+(yd.medal?' · вчера '+MEDAL_ONE[yd.medal-1]:'')):yd.medal?line(T+211,13,'over-muted','вчера: '+MEDAL_ONE[yd.medal-1]):'';
+    else{note='';sub+=' · новое каждый день';}
+    const Y=T+(strip?214:122),rc=PURE.taskRecipe(t),md=PURE.taskMedals(t);
+    /* на пустой грядке «не сейчас» ничего не обещает: вторая ссылка называет то, что будет, — свободную игру */
+    const idle=mode==='free'&&!over&&!(stats&&stats.moves>0);
+    body=line(Y+34,18,'over-ink',goalText(t),600)
+      +(rc?recipeArt(rc,Y+50)+`<text x="195" y="${Y+106}" text-anchor="middle" aria-hidden="true" style="font-size:13px;${fill('over-muted')}">${rc.cap}</text>`:'')
+      +`<path d="M80,${Y+124.5} H310" style="fill:none;stroke:var(--over-line);stroke-width:1;opacity:.5"/>`
+      +line(Y+147,13,'over-muted','меньше ходов — выше медаль дня')
+      +`<g role="img" aria-label="Медали: ${md.map(q=>MEDAL_ONE[q.m-1]+' '+q.cap).join(', ')}">`
+      +md.map((q,i)=>{const x=95+i*100;return `<g class="md">${medalArt(x,Y+170,q.m,1.3+i*.15)}`
+        +`<text x="${x}" y="${Y+214}" text-anchor="middle" style="font-size:13.5px;font-weight:500;${fill('over-ink')}">${MEDAL_ONE[q.m-1]}</text>`
+        +`<text x="${x}" y="${Y+231}" text-anchor="middle" style="font-size:12.5px;${fill('over-muted')}">${q.cap}</text></g>`;}).join('')+'</g>'
+      +line(Y+258,13,'over-muted','Попыток сколько угодно, засчитается лучшая.')
+      +button('dplay',Y+274,going?'Продолжить':'Начать',going?'Продолжить задание дня':'Начать задание дня')
+      +linkBtn('dclose',Y+359,idle?'Закрыть и играть без задания':'Не сейчас',idle?'играть без задания':'не сейчас');h=Y+383-T;
   }
-  showCard('daily',T,h,tagArt(195,T+46,1.7)+line(T+94,21,'over-ink','Задание дня',600)+line(T+115,13,'over-muted',dateRu(daily.date))+weekStrip(T+150)+note+body);
+  showCard('daily',T,h,tagArt(195,T+46,1.7)+line(T+94,21,'over-ink','Задание дня',600)+line(T+115,13,'over-muted',sub)+(strip?weekStrip(T+150)+note:'')+body);
+  /* медали встают по очереди, от бронзы к золоту: порядок сам говорит, какая выше */
+  if(!r&&!RM)overG.querySelectorAll('.md').forEach((g,i)=>g.animate([{opacity:0,transform:'translateY(7px)'},{opacity:1,transform:'translateY(0)'}],{duration:280,delay:140+i*80,easing:'cubic-bezier(.2,.8,.3,1)',fill:'backwards'}));
 }
 /* вход в задание дня: недоигранная попытка продолжается, иначе начинается новая. Выполненное задание можно пройти ещё раз быстрее */
 function startDaily(){
@@ -2138,7 +2191,7 @@ function startDaily(){
   if(mode==='daily'){if(over)retryDaily();else closeCard();return;}
   save();mode='daily';daily.v=2;
   const d=daily.run&&loadRun(daily.run);
-  if(d)resume(d,'задание дня: продолжаем');else{startRun();stageCards(1,TASK_STAGE);}
+  if(d){resume(d,'задание дня: продолжаем');if(ev.bfly)lateStage(2);if(tray.some(p=>p&&p.cells[0][2]==='g'))lateStage(3);}else startRun();
   store('orangery-mode','daily');
 }
 /* новая попытка: та же раздача с первого хода. Если за время попытки наступил новый день, новая попытка берёт уже его задание */
@@ -2146,7 +2199,6 @@ function retryDaily(){
   mode='free';rollDaily();mode='daily';
   daily.run=null;daily.v=2;store('orangery-daily',daily);
   startRun();store('orangery-mode','daily');
-  stageCards(1,TASK_STAGE);
 }
 function exitDaily(){
   if(mode==='daily')save();
@@ -3047,7 +3099,7 @@ window.__orangery={LS,localRec,PF,adState,setLastAd:v=>{lastAdAt=v;},setAdFails:
 <!--orangery-build-->
 <div id="orangery-build-label" aria-hidden="true" style="position:fixed;left:8px;bottom:6px;z-index:50;pointer-events:none;font:11px/1.4 system-ui,sans-serif;color:rgba(255,255,255,.85);background:rgba(0,0,0,.38);padding:1px 7px;border-radius:8px"></div>
 <script>/*orangery-update*/(function(){
-var cur='5db6fb9',at='2026-12-02T20:03:17Z',el=document.getElementById('orangery-build-label');
+var cur='c53ba55',at='2026-12-07T05:01:19Z',el=document.getElementById('orangery-build-label');
 try{var d=new Date(at),z=function(v){return String(v).padStart(2,'0')};el.textContent='сборка '+cur+' · '+z(d.getDate())+'.'+z(d.getMonth()+1)+' '+z(d.getHours())+':'+z(d.getMinutes());}catch(e){el.textContent='сборка '+cur;}
 function check(){
   fetch(location.pathname+'?build-check='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():''}).then(function(t){
