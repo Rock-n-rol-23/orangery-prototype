@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <title>Оранжерея: прототип забега</title>
-<meta name="orangery-build" content="c53ba55 2026-12-07T05:01:19Z">
+<meta name="orangery-build" content="49829ff 2026-12-07T05:14:07Z">
 <style>
 /* «Оранжерея», черновой прототип забега. Стиль по orangery/design.md, эталон mockups/styles-v2.html. */
 :root{
@@ -392,6 +392,12 @@ const PURE=(()=>{
   /* полоса недели на карточке — только когда в ней есть что показать: сыгранный день или идущая серия.
      Новичку семь пустых кружков ничего не говорят и читаются как шесть пропусков */
   const weekShown=(w,streak)=>num(streak)>0||w.some(d=>d.medal!==null);
+  /* лейка за задание дня (решение Сергея, 7 декабря 2026): её даёт первое выполнение за день, приходит она в свободную игру.
+     Ждущие лейки считаются, а не отмечаются: если лейки полны или игрок не вышел из задания до нового дня, вторая не затирает первую.
+     taskGiftAdd — сколько ждёт после ещё одного выполнения (не больше трёх), taskGiftCount — сколько выдать сейчас */
+  const CAN_MAX=3;
+  const taskGiftAdd=n=>Math.min(CAN_MAX,num(n)+1);
+  const taskGiftCount=s=>s.mode==='free'&&!s.tut&&!s.over?Math.max(0,Math.min(num(s.pending),CAN_MAX-num(s.cans))):0;
   function taskLabel(t){const n=t.n;
     return t.type==='buds'?n+' '+plural(n,['бутон','бутона','бутонов']):t.type==='flowers'?n+' '+plural(n,['цветок','цветка','цветков'])
       :t.type==='lotus'?n+' '+plural(n,['лотос','лотоса','лотосов']):t.type==='combo'?'цепочка ×'+n:t.type==='score'?thou(n)+' '+ptsWord(n)
@@ -502,7 +508,7 @@ const PURE=(()=>{
     }
     return out;
   }
-  return {tourHole,tourPlace,wrap,histNorm,histAdd,week,dayShift,SC_WAIT,shortcutOffer,plural,ptsWord,movesWord,movesUpTo,taskKeep,MEDAL_NAMES,legacyMedal,TASKS,dayNum,taskOf,taskMedal,taskPace,paceText,tryText,taskRecipe,taskMedals,weekShown,taskLabel,recLine,nextLine,nudge,leftText,mergeSaves,foreign,adGate,canOffer,AD_GAP,AD_CANS,AD_FAILS,fit,shareText,SHOVEL_MAX,SHOVEL_CHAIN,earnsShovel,shovelsOf,digsNeeded,rescue,adOpen,adTool,canUndo,STAGES,stageOf,stageSpan,stageEvents,stageNew,stageWeeds,stageGoals,stageBig,goalPool,groupOf,plan,wild};
+  return {tourHole,tourPlace,wrap,histNorm,histAdd,week,dayShift,SC_WAIT,shortcutOffer,plural,ptsWord,movesWord,movesUpTo,taskKeep,MEDAL_NAMES,legacyMedal,TASKS,dayNum,taskOf,taskMedal,taskPace,paceText,tryText,taskRecipe,taskMedals,weekShown,taskGiftAdd,taskGiftCount,taskLabel,recLine,nextLine,nudge,leftText,mergeSaves,foreign,adGate,canOffer,AD_GAP,AD_CANS,AD_FAILS,fit,shareText,SHOVEL_MAX,SHOVEL_CHAIN,earnsShovel,shovelsOf,digsNeeded,rescue,adOpen,adTool,canUndo,STAGES,stageOf,stageSpan,stageEvents,stageNew,stageWeeds,stageGoals,stageBig,goalPool,groupOf,plan,wild};
 })();
 /*</pure>*/
 /* хранилище данных игрока: память и зеркало в localStorage. Если localStorage недоступен, игра живёт на памяти и облаке */
@@ -1627,6 +1633,7 @@ async function gameOver(){
       row(14,'gold',MEDAL_ONE[L.medal-1]+(L.medal<3?' · для '+MEDAL_GEN[L.medal]+' нужно до '+PURE.movesUpTo(nx):''));
       if(L.prev)row(13,'over-muted',L.moves<L.prev.moves?'лучше прежнего: было '+L.prev.moves+' '+mw(L.prev.moves)
         :'лучшая попытка: '+L.prev.moves+' '+mw(L.prev.moves)+' · '+MEDAL_ONE[L.prev.medal-1]);
+      else if(L.gift)row(13.5,'over-ink','+1 лейка в свободную игру');
       else{const f=[];if(stats.lotus)f.push('лотосов '+stats.lotus);if(stats.combo>1)f.push('цепочка ×'+stats.combo);f.push(fmt(score)+' '+PURE.ptsWord(score));row(13,'over-muted',f.join(', '));}
       row(13.5,'over-ink',stLine,24);
       row(13,'over-muted','новое задание через '+leftNow(),19);
@@ -1967,6 +1974,8 @@ function restore(){
       else toast('задание дня ждёт'+(st?' · серия '+st:''));
       put('orangery-dp',today());
     },kind==='card'?700:1700);
+    /* задание выполнили и закрыли игру, не выходя в свободную: лейка ждала запуска */
+    clearTimeout(giftT);giftT=setTimeout(taskGift,900);
   }
   quiet=q;
 }
@@ -1989,8 +1998,9 @@ function finishRun(){
   if(mode!=='daily'){store('orangery-run',null);PF.push(localRec,true);return;}
   const t=dTask(),ok=!!(goals&&goals[0]&&goals[0].done),prev=daily.done?daily.result:null;
   daily.run=null;daily.v=2;
-  lastTry={ok,moves:stats.moves,medal:ok?PURE.taskMedal(t,stats.moves):0,prev};
+  lastTry={ok,moves:stats.moves,medal:ok?PURE.taskMedal(t,stats.moves):0,prev,gift:ok&&!prev};
   if(ok){
+    if(!prev)put('orangery-tgift',String(PURE.taskGiftAdd(LS.get('orangery-tgift'))));
     daily.result=PURE.taskKeep(prev,{moves:stats.moves,medal:lastTry.medal,score,lotus:stats.lotus,combo:stats.combo});
     daily.done=true;
     if(streak.last!==daily.date)streak={last:daily.date,n:streak.last&&dayDiff(streak.last,daily.date)<=2?streak.n+1:1};
@@ -2050,6 +2060,8 @@ function startRun(){
   dealt=0;grid=Array(25).fill(null);score=0;tray=[newPiece(),newPiece(),newPiece()];stats={moves:0,lotus:0,combo:0};cans=giftCan()?2:1;shovels=0;adCans=0;gTier={};gIssued=0;initGoals();ev={next:6,idx:0,bfly:null,gold:false,intro:''};renderEvt();
   for(let i=0;i<25;i++)renderCell(i);
   setScore(0);renderTray(true);mood();renderLabel();renderSeed();renderGoals();save();syncPlay();
+  /* при запуске игры restore() сначала ставит пустой забег, а потом возвращает сохранённый: там лейку выдаёт сам restore() */
+  if(acted&&!quiet)taskGift();
 }
 function start(){mode='free';startRun();}
 /* лейка в подарок за ярлык: с ней начинается следующий свободный забег, который игрок запустил сам (не запуск игры и не слияние с облаком) */
@@ -2057,6 +2069,20 @@ function giftCan(){
   if(mode!=='free'||tut||!acted||LS.get('orangery-gift')!=='1')return false;
   put('orangery-gift',null);setTimeout(()=>toast('лейка в подарок за ярлык'),500);
   return true;
+}
+
+/* лейка за задание дня приходит в свободную игру: сразу после выхода из задания, при запуске игры или в начале забега,
+   который игрок начал сам. Счётчик ждущих леек лежит только на устройстве: на втором устройстве лейку за тот же день не выдадут.
+   Пока игра загружается (quiet), запись забега не помечается свежей, и поздний ответ облака мог бы затереть выданную лейку;
+   под карточкой или экскурсией её прихода не видно. В обоих случаях выдача ждёт и пробует снова */
+let giftT=0;
+function taskGift(){
+  clearTimeout(giftT);
+  const left=+LS.get('orangery-tgift')||0,k=PURE.taskGiftCount({pending:left,mode,tut:!!tut,over,cans});
+  if(!k)return;
+  if(quiet||!booted||modal||tourS||busy){giftT=setTimeout(taskGift,1200);return;}
+  put('orangery-tgift',left>k?String(left-k):null);cans+=k;undoRec=null;renderLabel();save();
+  toast(k>1?'+'+k+' лейки за задания дня':'+1 лейка за задание дня');
 }
 
 /* ---------- задание дня: одна цель на день для всех, одна и та же раздача, попыток сколько угодно, медали за ходы, серия дней ---------- */
@@ -2163,7 +2189,7 @@ function dailyCard(){
     /* ещё не выполнено. Карточку видит и тот, кто вчера прошёл одно обучение, поэтому она отвечает на три вопроса без знания правил:
        что сделать (цель и её рецепт картинкой), что за это будет (три медали-розетки с порогами ходов), чем рискую (ничем: попыток сколько угодно).
        Полоса недели — только тем, у кого в ней уже что-то есть; серия стоит под ней одной строкой */
-    strip=PURE.weekShown(wk,st);T=strip?124:170;
+    strip=PURE.weekShown(wk,st);T=strip?112:158;
     if(strip)note=threat?line(T+211,13,'gold','вчера пропуск: сегодня серия ещё держится'):sl?line(T+211,13,'gold',sl+(yd.medal?' · вчера '+MEDAL_ONE[yd.medal-1]:'')):yd.medal?line(T+211,13,'over-muted','вчера: '+MEDAL_ONE[yd.medal-1]):'';
     else{note='';sub+=' · новое каждый день';}
     const Y=T+(strip?214:122),rc=PURE.taskRecipe(t),md=PURE.taskMedals(t);
@@ -2172,16 +2198,20 @@ function dailyCard(){
     body=line(Y+34,18,'over-ink',goalText(t),600)
       +(rc?recipeArt(rc,Y+50)+`<text x="195" y="${Y+106}" text-anchor="middle" aria-hidden="true" style="font-size:13px;${fill('over-muted')}">${rc.cap}</text>`:'')
       +`<path d="M80,${Y+124.5} H310" style="fill:none;stroke:var(--over-line);stroke-width:1;opacity:.5"/>`
-      +line(Y+147,13,'over-muted','меньше ходов — выше медаль дня')
+      +`<g role="img" aria-label="Награда за выполнение: лейка в свободную игру"><g id="rw-i">${canArt(0,0,.62,false,false)}</g><text id="rw-t" x="195" y="${Y+151}" style="font-size:14px;font-weight:500;${fill('over-ink')}">награда — лейка в свободную игру</text></g>`
+      +line(Y+173,13,'over-muted','меньше ходов — выше медаль дня')
       +`<g role="img" aria-label="Медали: ${md.map(q=>MEDAL_ONE[q.m-1]+' '+q.cap).join(', ')}">`
-      +md.map((q,i)=>{const x=95+i*100;return `<g class="md">${medalArt(x,Y+170,q.m,1.3+i*.15)}`
-        +`<text x="${x}" y="${Y+214}" text-anchor="middle" style="font-size:13.5px;font-weight:500;${fill('over-ink')}">${MEDAL_ONE[q.m-1]}</text>`
-        +`<text x="${x}" y="${Y+231}" text-anchor="middle" style="font-size:12.5px;${fill('over-muted')}">${q.cap}</text></g>`;}).join('')+'</g>'
-      +line(Y+258,13,'over-muted','Попыток сколько угодно, засчитается лучшая.')
-      +button('dplay',Y+274,going?'Продолжить':'Начать',going?'Продолжить задание дня':'Начать задание дня')
-      +linkBtn('dclose',Y+359,idle?'Закрыть и играть без задания':'Не сейчас',idle?'играть без задания':'не сейчас');h=Y+383-T;
+      +md.map((q,i)=>{const x=95+i*100;return `<g class="md">${medalArt(x,Y+196,q.m,1.3+i*.15)}`
+        +`<text x="${x}" y="${Y+240}" text-anchor="middle" style="font-size:13.5px;font-weight:500;${fill('over-ink')}">${MEDAL_ONE[q.m-1]}</text>`
+        +`<text x="${x}" y="${Y+257}" text-anchor="middle" style="font-size:12.5px;${fill('over-muted')}">${q.cap}</text></g>`;}).join('')+'</g>'
+      +line(Y+284,13,'over-muted','Попыток сколько угодно, засчитается лучшая.')
+      +button('dplay',Y+300,going?'Продолжить':'Начать',going?'Продолжить задание дня':'Начать задание дня')
+      +linkBtn('dclose',Y+385,idle?'Закрыть и играть без задания':'Не сейчас',idle?'играть без задания':'не сейчас');h=Y+409-T;
   }
   showCard('daily',T,h,tagArt(195,T+46,1.7)+line(T+94,21,'over-ink','Задание дня',600)+line(T+115,13,'over-muted',sub)+(strip?weekStrip(T+150)+note:'')+body);
+  /* значок лейки встаёт слева от строки награды, пара стоит по центру: ширину строки знает только браузер */
+  const rw=$('rw-t');if(rw){let tl=0;try{tl=rw.getComputedTextLength();}catch(e){}if(!tl)tl=rw.textContent.length*7.3;
+    const x0=198-(tl+24)/2;rw.setAttribute('x',f1(x0+24));$('rw-i').setAttribute('transform',`translate(${f1(x0+8)},${+rw.getAttribute('y')-5})`);}
   /* медали встают по очереди, от бронзы к золоту: порядок сам говорит, какая выше */
   if(!r&&!RM)overG.querySelectorAll('.md').forEach((g,i)=>g.animate([{opacity:0,transform:'translateY(7px)'},{opacity:1,transform:'translateY(0)'}],{duration:280,delay:140+i*80,easing:'cubic-bezier(.2,.8,.3,1)',fill:'backwards'}));
 }
@@ -2206,6 +2236,7 @@ function exitDaily(){
   const d=raw&&loadRun(raw);
   if(d)resume(d,'свободная игра');else startRun();
   store('orangery-mode','free');
+  taskGift();
 }
 
 /* лейка нарисована тем же языком, что и растения: эмаль с градиентом, светлая кромка, мягкое свечение */
@@ -2314,7 +2345,7 @@ function renderLabel(){
   labelG.innerHTML=canChip+shChip+undoChip
     +(stuck?`<g id="giveup" class="btn" role="button" tabindex="0" aria-label="Закончить забег"><rect class="ring" x="281" y="603" width="88" height="44" rx="22" style="fill:transparent"/><text class="link" x="325" y="630" text-anchor="middle" style="${fill('muted-low')}">закончить</text></g>`:'');
 }
-/* лейка: заменить неудобную фигуру на одну из двух. Одна в начале забега, ещё дают за лотос, за цель и за новую ступень, больше трёх не копится */
+/* лейка: заменить неудобную фигуру на одну из двух. Одна в начале забега, ещё дают за лотос, за цель, за новую ступень и за задание дня (см. taskGift), больше трёх не копится */
 function gainCan(){
   if(tut||cans>=3)return;
   cans++;renderLabel();toast('+1 лейка');
@@ -2558,7 +2589,7 @@ function rules(page){
       +item(402,'Сорняк','занимает клетку; его убирает слияние рядом')
       +item(442,'Золотое семя','становится тем, что растёт по соседству')
       +item(482,'Гербарий','альбом находок, редкие растения по рецептам')
-      +item(522,'Задание дня','одна цель на всех; меньше ходов — выше медаль')
+      +item(522,'Задание дня','одна цель на всех; за неё лейка и медаль')
       +button('ok',564,'Понятно','Закрыть правила'),true);
     return;
   }
@@ -3099,7 +3130,7 @@ window.__orangery={LS,localRec,PF,adState,setLastAd:v=>{lastAdAt=v;},setAdFails:
 <!--orangery-build-->
 <div id="orangery-build-label" aria-hidden="true" style="position:fixed;left:8px;bottom:6px;z-index:50;pointer-events:none;font:11px/1.4 system-ui,sans-serif;color:rgba(255,255,255,.85);background:rgba(0,0,0,.38);padding:1px 7px;border-radius:8px"></div>
 <script>/*orangery-update*/(function(){
-var cur='c53ba55',at='2026-12-07T05:01:19Z',el=document.getElementById('orangery-build-label');
+var cur='49829ff',at='2026-12-07T05:14:07Z',el=document.getElementById('orangery-build-label');
 try{var d=new Date(at),z=function(v){return String(v).padStart(2,'0')};el.textContent='сборка '+cur+' · '+z(d.getDate())+'.'+z(d.getMonth()+1)+' '+z(d.getHours())+':'+z(d.getMinutes());}catch(e){el.textContent='сборка '+cur;}
 function check(){
   fetch(location.pathname+'?build-check='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():''}).then(function(t){
