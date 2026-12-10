@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <title>Оранжерея: прототип забега</title>
-<meta name="orangery-build" content="62aeb07 2026-12-10T05:52:16Z">
+<meta name="orangery-build" content="6aecff7 2026-12-10T05:55:10Z">
 <style>
 /* «Оранжерея», черновой прототип забега. Стиль по orangery/design.md, эталон mockups/styles-v2.html. */
 :root{
@@ -177,6 +177,13 @@ noscript p{color:var(--over-ink);font-family:var(--font-game);padding:24px}
 .flap{transform-box:fill-box;animation:flap .32s ease-in-out infinite alternate}
 .fl{transform-origin:100% 50%}.fr{transform-origin:0% 50%}
 @keyframes flap{from{transform:scaleX(1)}to{transform:scaleX(.3)}}
+/* последний ход бабочки: крылья бьют вдвое чаще, под ней пульсирует свет. Без движения и в лёгкой графике свет стоит на месте,
+   а сам сигнал несут точки: последняя крупнее остальных */
+.hurry .flap{animation-duration:.16s}
+.bfglow{opacity:.3;animation:bfglow .9s ease-in-out infinite alternate}
+@keyframes bfglow{from{opacity:.15}to{opacity:.5}}
+.lite .hurry .flap{animation-duration:.32s}
+.lite .bfglow{animation:none}
 .drop{animation-name:dropf;animation-timing-function:linear;animation-iteration-count:infinite}
 @keyframes dropf{from{transform:translateY(-30px)}to{transform:translateY(240px)}}
 /* пауза (реклама, скрытая вкладка): сцена замирает вместе со звуком */
@@ -399,6 +406,11 @@ const PURE=(()=>{
      Ждущие лейки считаются, а не отмечаются: если лейки полны или игрок не вышел из задания до нового дня, вторая не затирает первую.
      taskGiftAdd — сколько ждёт после ещё одного выполнения (не больше трёх), taskGiftCount — сколько выдать сейчас */
   const CAN_MAX=3;
+  /* бабочка сидит BFLY_MOVES ходов. Над ней дуга из шести точек: горит столько, сколько ходов осталось, гаснут справа налево.
+     Координаты считаются от середины бабочки, ось y вниз */
+  const BFLY_MOVES=6;
+  const bflyDots=left=>{const n=Math.min(BFLY_MOVES,Math.max(0,num(left)));
+    return [-155,-129,-103,-77,-51,-25].map((a,k)=>{const r=a*Math.PI/180;return {x:Math.round(Math.cos(r)*160)/10,y:Math.round(Math.sin(r)*160)/10,on:k<n};});};
   /* лейка сверх запаса не сгорает: вместо неё CAN_OVER очков. canGain — что станет с запасом cans после ещё одной лейки */
   const CAN_OVER=75;
   const canGain=c=>{const v=Math.min(CAN_MAX,num(c));return v<CAN_MAX?{cans:v+1,bonus:0}:{cans:CAN_MAX,bonus:CAN_OVER};};
@@ -514,7 +526,7 @@ const PURE=(()=>{
     }
     return out;
   }
-  return {tourHole,tourPlace,wrap,histNorm,histAdd,week,dayShift,SC_WAIT,shortcutOffer,plural,ptsWord,movesWord,movesUpTo,taskKeep,MEDAL_NAMES,legacyMedal,TASKS,dayNum,taskOf,taskMedal,taskPace,paceText,tryText,taskRecipe,taskMedals,weekShown,CAN_MAX,CAN_OVER,canGain,taskGiftAdd,taskGiftCount,taskLabel,recLine,nextLine,nudge,leftText,mergeSaves,foreign,adGate,canOffer,AD_GAP,AD_CANS,AD_FAILS,fit,shareText,SHOVEL_MAX,SHOVEL_CHAIN,earnsShovel,shovelsOf,digsNeeded,rescue,adOpen,adTool,canUndo,STAGES,stageOf,stageSpan,stageEvents,stageNew,stageWeeds,stageThird,stageGoals,stageBig,goalPool,groupOf,plan,wild};
+  return {tourHole,tourPlace,wrap,histNorm,histAdd,week,dayShift,SC_WAIT,shortcutOffer,plural,ptsWord,movesWord,movesUpTo,taskKeep,MEDAL_NAMES,legacyMedal,TASKS,dayNum,taskOf,taskMedal,taskPace,paceText,tryText,taskRecipe,taskMedals,weekShown,CAN_MAX,CAN_OVER,canGain,BFLY_MOVES,bflyDots,taskGiftAdd,taskGiftCount,taskLabel,recLine,nextLine,nudge,leftText,mergeSaves,foreign,adGate,canOffer,AD_GAP,AD_CANS,AD_FAILS,fit,shareText,SHOVEL_MAX,SHOVEL_CHAIN,earnsShovel,shovelsOf,digsNeeded,rescue,adOpen,adTool,canUndo,STAGES,stageOf,stageSpan,stageEvents,stageNew,stageWeeds,stageThird,stageGoals,stageBig,goalPool,groupOf,plan,wild};
 })();
 /*</pure>*/
 /* хранилище данных игрока: память и зеркало в localStorage. Если localStorage недоступен, игра живёт на памяти и облаке */
@@ -1493,7 +1505,7 @@ function stageUp(from,to){
 }
 /* карточка новинки показывается один раз за всё время: какие ступени игрок уже видел, лежит в его записи */
 const STAGE_CARD={
-  2:['Бабочка',['Она садится на цветок. Слейте его,','пока она не улетела:','очки за слияние удвоятся.']],
+  2:['Бабочка',['Она садится на цветок. Слейте его,','пока она не улетела:','очки за слияние удвоятся.','Точки над ней: сколько ходов осталось.']],
   3:['Золотое семя',['Оно становится тем растением,','которое растёт рядом.','Ещё приходят фигуры из трёх клеток.']],
   4:['Сорняк',['Он занимает клетку. Его убирает','слияние по соседству или лопатка.']],
   5:['Синие ростки',['Третий вид растений.','Три разных цветка дают редкий лотос.']],
@@ -1755,7 +1767,19 @@ function renderEvt(how){
     else old.remove();
     return;
   }
-  evtG.innerHTML=`<g><g transform="translate(${mx(ev.bfly.i)+17},${my(ev.bfly.i)-21})">${BFLY}</g></g>`;
+  /* 'tick': ход прошёл, бабочка осталась. Меняются только точки и признак последнего хода: бабочка не пересоздаётся, взмах не сбивается */
+  const L=Math.min(PURE.BFLY_MOVES,ev.bfly.left),last=L===1,label=`Бабочка: ${PURE.plural(L,['остался','осталось','осталось'])} ${L} ${PURE.movesWord(L)}`;
+  const dots=PURE.bflyDots(L).map((p,k)=>p.on
+    ?`<circle cx="${p.x}" cy="${p.y}" r="${last?2.8:2.1}" style="fill:var(--gold);stroke:var(--dark);stroke-width:.6"/>`
+    :`<circle cx="${p.x}" cy="${p.y}" r="1.7" style="fill:var(--dark);fill-opacity:.35;stroke:var(--gold);stroke-width:.7;opacity:.55"/>`).join('');
+  const glow='<circle class="bfglow" r="13" style="fill:var(--gold)"/>';
+  if(how==='tick'&&old&&old.firstChild&&$('bfd')){
+    const g=old.firstChild,gl=g.querySelector('.bfglow');
+    $('bfd').innerHTML=dots;g.setAttribute('aria-label',label);g.classList.toggle('hurry',last);
+    if(last&&!gl)g.insertAdjacentHTML('afterbegin',glow);else if(!last&&gl)gl.remove();
+    return;
+  }
+  evtG.innerHTML=`<g><g transform="translate(${mx(ev.bfly.i)+17},${my(ev.bfly.i)-21})" role="img" aria-label="${label}"${last?' class="hurry"':''}>${last?glow:''}${BFLY}<g id="bfd">${dots}</g></g></g>`;
   if(how==='in'&&!RM)evtG.firstChild.animate([{transform:'translate(120px,-210px)',opacity:0},{transform:'translate(0,0)',opacity:1}],{duration:1000,easing:'cubic-bezier(.2,.8,.3,1)'});
 }
 /* в задании дня карточка новинки открывается не до первого хода, а когда новинка и правда видна: бабочка села на цветок,
@@ -1774,6 +1798,7 @@ function eventsTick(){
     const t=grid[ev.bfly.i];
     if(!t||t.sp==='x'){ev.bfly=null;renderEvt();}
     else if(--ev.bfly.left<=0){ev.bfly=null;renderEvt('away');toast('бабочка улетела');}
+    else renderEvt('tick');
   }
   if(ev.gold)giveGold();
   /* на первой ступени событий нет; дальше случается только то, что ступень уже открыла */
@@ -1793,7 +1818,7 @@ function eventsTick(){
     if(t==='b')lateStage(2);
     if((ev.intro||'').indexOf(t)<0)return;ev.intro=ev.intro.replace(t,'');if(ev.intro)ev.next=stats.moves+3;};
   for(const type of order){
-    if(type==='b'&&!ev.bfly&&plants.length){ev.bfly={i:plants[(R()*plants.length)|0],left:6};came('b');renderEvt('in');toast('бабочка: её цветок даст ×2');SND.play('level');return;}
+    if(type==='b'&&!ev.bfly&&plants.length){ev.bfly={i:plants[(R()*plants.length)|0],left:PURE.BFLY_MOVES};came('b');renderEvt('in');toast('бабочка: её цветок даст ×2');SND.play('level');return;}
     if(type==='w'&&weeds<PURE.stageWeeds(st)&&empties.length>=8){const i=empties[(R()*empties.length)|0];grid[i]={sp:'x',st:0};gv++;came('w');renderCell(i,'pop');toast('сорняк: уберите слиянием рядом');SND.play('back');return;}
     if(type==='g'&&!ev.gold&&!tray.some(p=>p&&p.cells[0][2]==='g')){ev.gold=true;came('g');giveGold();toast('подарок: золотое семя');SND.play('level');return;}
   }
@@ -2042,7 +2067,7 @@ function loadRun(raw){
       GTYPES.forEach(t=>{gt[t]=num((G.tier||{})[t]);});
     }
     const E=d.ev||{},eb=E.bfly,bi=eb?num(eb.i):-1;
-    const evv={next:num(E.next)||6,idx:num(E.idx),gold:!!E.gold,intro:typeof E.intro==='string'&&/^[bgw]{0,3}$/.test(E.intro)?E.intro:'',bfly:eb&&bi<25&&d.grid[bi]&&d.grid[bi].sp!=='x'?{i:bi,left:Math.max(1,num(eb.left))}:null};
+    const evv={next:num(E.next)||6,idx:num(E.idx),gold:!!E.gold,intro:typeof E.intro==='string'&&/^[bgw]{0,3}$/.test(E.intro)?E.intro:'',bfly:eb&&bi<25&&d.grid[bi]&&d.grid[bi].sp!=='x'?{i:bi,left:Math.max(1,Math.min(PURE.BFLY_MOVES,num(eb.left)))}:null};
     return {ev:evv,goals:gl,tier:gt,issued:num(G&&G.issued),grid:d.grid.map(t=>t?(one(t.v,'rybkd')?{sp:t.sp,st:t.st,v:t.v}:{sp:t.sp,st:t.st}):null),tray:tr,score:num(d.score),cans:Math.min(PURE.CAN_MAX,num(d.cans)),shovels:PURE.shovelsOf(d.shovels),adCans:Math.min(PURE.AD_CANS,num(d.adCans)),dealt:num(d.dealt),rs:(+d.rs||0)|0,seed:(+d.seed||0)|0,stats:{moves:num(st.moves),lotus:num(st.lotus),combo:num(st.combo)}};
   }catch(e){return null;}
 }
@@ -2608,7 +2633,7 @@ function rules(page){
       +item(242,'Лопатка','выкапывает цветок или сорняк; дают за цепочку')
       +item(282,'Отмена','возвращает последнее действие, бесплатно')
       +item(322,'Цели','три задачи забега, за каждую лейка')
-      +item(362,'Бабочка','слейте её цветок: очки за слияние удвоятся')
+      +item(362,'Бабочка','слейте её цветок за 6 ходов: очки удвоятся')
       +item(402,'Сорняк','занимает клетку; его убирает слияние рядом')
       +item(442,'Золотое семя','становится тем, что растёт по соседству')
       +item(482,'Гербарий','альбом находок, редкие растения по рецептам')
@@ -3153,7 +3178,7 @@ window.__orangery={LS,localRec,PF,adState,setLastAd:v=>{lastAdAt=v;},setAdFails:
 <!--orangery-build-->
 <div id="orangery-build-label" aria-hidden="true" style="position:fixed;left:8px;bottom:6px;z-index:50;pointer-events:none;font:11px/1.4 system-ui,sans-serif;color:rgba(255,255,255,.85);background:rgba(0,0,0,.38);padding:1px 7px;border-radius:8px"></div>
 <script>/*orangery-update*/(function(){
-var cur='62aeb07',at='2026-12-10T05:52:16Z',el=document.getElementById('orangery-build-label');
+var cur='6aecff7',at='2026-12-10T05:55:10Z',el=document.getElementById('orangery-build-label');
 try{var d=new Date(at),z=function(v){return String(v).padStart(2,'0')};el.textContent='сборка '+cur+' · '+z(d.getDate())+'.'+z(d.getMonth()+1)+' '+z(d.getHours())+':'+z(d.getMinutes());}catch(e){el.textContent='сборка '+cur;}
 function check(){
   fetch(location.pathname+'?build-check='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():''}).then(function(t){
