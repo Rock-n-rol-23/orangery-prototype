@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <title>Оранжерея: прототип забега</title>
-<meta name="orangery-build" content="49829ff 2026-12-07T05:14:07Z">
+<meta name="orangery-build" content="9db1512 2026-12-10T05:47:22Z">
 <style>
 /* «Оранжерея», черновой прототип забега. Стиль по orangery/design.md, эталон mockups/styles-v2.html. */
 :root{
@@ -231,7 +231,7 @@ const PURE=(()=>{
     /* v:2 — запись задания дня; у записи семени дня отметки нет */
     if(daily&&r.daily.v===2)daily.v=2;
     /* какие карточки ступеней игрок уже видел; null значит «записи ещё нет» (её не было до появления ступеней) */
-    const seen=Array.isArray(r.seen)?[2,3,4,5].filter(n=>r.seen.indexOf(n)>=0):null;
+    const seen=Array.isArray(r.seen)?[2,3,4,5,6].filter(n=>r.seen.indexOf(n)>=0):null;
     return {v:1,ts:num(r.ts),best:num(r.best),herb,daily,streak,run:obj(r.run)?clone(r.run):null,mode:r.mode==='daily'?'daily':'free',tut:!!r.tut,seen,hist:histNorm(r.hist)};
   }
   /* дата не только записана как дата, но и есть в календаре: «2026-19-99» в историю не попадает */
@@ -276,7 +276,7 @@ const PURE=(()=>{
         daily=taskKeep(b.daily.result,a.daily.result)===a.daily.result?a.daily:b.daily;
       else daily=fresh.daily;
     }
-    const seen=a.seen||b.seen?[2,3,4,5].filter(n=>(a.seen||[]).indexOf(n)>=0||(b.seen||[]).indexOf(n)>=0):null;
+    const seen=a.seen||b.seen?[2,3,4,5,6].filter(n=>(a.seen||[]).indexOf(n)>=0||(b.seen||[]).indexOf(n)>=0):null;
     return {v:1,ts:Math.max(a.ts,b.ts),best:Math.max(a.best,b.best),herb,daily,streak,run:runOf.run,mode:runOf.mode,tut:a.tut||b.tut,seen,hist:histNorm(a.hist.concat(b.hist))};
   }
   /* реклама между забегами: не чаще раза в три минуты. Лейка за ролик: не больше двух за забег; после двух отказов подряд предложение скрыто до конца сеанса */
@@ -307,15 +307,18 @@ const PURE=(()=>{
     const can=s.cans>0&&!!s.hasEmpty,sh=s.shovels>0&&s.digs<=s.shovels;
     return can&&sh?'either':can?'can':sh?'shovel':s.cans>0&&s.shovels>0?'both':null;
   }
-  /* ступени забега: механики включаются по одной на порогах очков. Пятая ступень — игра целиком.
-     События: b бабочка, g золотое семя, w сорняк. Каждая ступень со 2-й по 4-ю приносит одну новинку */
-  /* пороги подобраны замером 26.11: игрок-программа берёт их примерно на 12-м, 20-м и 30-м ходу */
-  const STAGES=[0,100,300,700,1500];
+  /* ступени забега: механики включаются по одной на порогах очков. Шестая ступень — игра целиком.
+     События: b бабочка, g золотое семя, w сорняк. Каждая ступень со 2-й по 4-ю приносит одну новинку-событие,
+     пятая — третий вид растений (синие ростки), шестая — второй сорняк. Третий вид и второй сорняк разнесены нарочно:
+     до 10 декабря 2026 оба приходили на 1 500 очках, и сложность прыгала вдвое */
+  /* первые пороги подобраны замером 26.11: игрок-программа берёт 100 и 300 примерно на 12-м и 20-м ходу; 650, 1 000 и 1 600 — сетка из ТЗ, не мерили */
+  const STAGES=[0,100,300,650,1000,1600];
   const stageOf=score=>{const v=num(score);let n=1;for(let i=1;i<STAGES.length;i++)if(v>=STAGES[i])n=i+1;return n;};
   const stageSpan=score=>{const n=stageOf(score);return {from:STAGES[n-1],to:n<STAGES.length?STAGES[n]:null};};
   const stageEvents=n=>n>=4?['b','g','w']:n===3?['b','g']:n===2?['b']:[];
   const stageNew=n=>n===2?'b':n===3?'g':n===4?'w':null;
-  const stageWeeds=n=>n>=5?2:n===4?1:0;
+  const stageWeeds=n=>n>=6?2:n>=4?1:0;
+  const stageThird=n=>n>=5;
   const stageGoals=n=>Math.max(1,Math.min(3,n));
   const stageBig=n=>n>=3;
   const goalPool=n=>n>=3?['buds','flowers','lotus','combo','score','big','double']:n===2?['buds','flowers','score','lotus']:['buds','flowers'];
@@ -508,7 +511,7 @@ const PURE=(()=>{
     }
     return out;
   }
-  return {tourHole,tourPlace,wrap,histNorm,histAdd,week,dayShift,SC_WAIT,shortcutOffer,plural,ptsWord,movesWord,movesUpTo,taskKeep,MEDAL_NAMES,legacyMedal,TASKS,dayNum,taskOf,taskMedal,taskPace,paceText,tryText,taskRecipe,taskMedals,weekShown,taskGiftAdd,taskGiftCount,taskLabel,recLine,nextLine,nudge,leftText,mergeSaves,foreign,adGate,canOffer,AD_GAP,AD_CANS,AD_FAILS,fit,shareText,SHOVEL_MAX,SHOVEL_CHAIN,earnsShovel,shovelsOf,digsNeeded,rescue,adOpen,adTool,canUndo,STAGES,stageOf,stageSpan,stageEvents,stageNew,stageWeeds,stageGoals,stageBig,goalPool,groupOf,plan,wild};
+  return {tourHole,tourPlace,wrap,histNorm,histAdd,week,dayShift,SC_WAIT,shortcutOffer,plural,ptsWord,movesWord,movesUpTo,taskKeep,MEDAL_NAMES,legacyMedal,TASKS,dayNum,taskOf,taskMedal,taskPace,paceText,tryText,taskRecipe,taskMedals,weekShown,taskGiftAdd,taskGiftCount,taskLabel,recLine,nextLine,nudge,leftText,mergeSaves,foreign,adGate,canOffer,AD_GAP,AD_CANS,AD_FAILS,fit,shareText,SHOVEL_MAX,SHOVEL_CHAIN,earnsShovel,shovelsOf,digsNeeded,rescue,adOpen,adTool,canUndo,STAGES,stageOf,stageSpan,stageEvents,stageNew,stageWeeds,stageThird,stageGoals,stageBig,goalPool,groupOf,plan,wild};
 })();
 /*</pure>*/
 /* хранилище данных игрока: память и зеркало в localStorage. Если localStorage недоступен, игра живёт на памяти и облаке */
@@ -1295,7 +1298,7 @@ let legacyDay='';
 /* ступень текущего забега. В задании дня раздача обязана быть одинаковой у всех, поэтому ступень постоянная — третья:
    бабочки, золотое семя, фигуры из трёх клеток, без сорняков и третьего вида. В обучении ступеней нет */
 const TASK_STAGE=3;
-const stg=()=>tut?5:mode==='daily'?TASK_STAGE:PURE.stageOf(score);
+const stg=()=>tut?PURE.STAGES.length:mode==='daily'?TASK_STAGE:PURE.stageOf(score);
 const mkPiece=cells=>({cells,w:Math.max(...cells.map(q=>q[0]))+1,h:Math.max(...cells.map(q=>q[1]))+1});
 /* поворот на четверть оборота по часовой стрелке; растения остаются стоять прямо */
 function rotate(p){const h=p.h;p.cells=p.cells.map(q=>[h-1-q[1],q[0],q[2],q[3]]);p.h=p.w;p.w=h;}
@@ -1309,10 +1312,10 @@ const seedOf=()=>mode==='daily'?hashStr(daily.date):runSeed;
 function newPiece(R){
   /* баланс подобран симуляцией. В одной фигуре нет двух одинаковых растений, поэтому
      в каждом слиянии участвует ровно одна клетка фигуры: новый цветок вырастает в ней.
-     Третий вид приходит с 1500 очков; в задании дня его нет: так раздача не зависит от игрока.
+     Третий вид приходит с пятой ступени (1 000 очков); в задании дня его нет: так раздача не зависит от игрока.
      Фигуры из трёх клеток приходят с третьей ступени; до неё на их месте фигура из двух. */
   const deal=!R;R=R||srnd;
-  const k=R(),n=k<.5?0:k<.92||!PURE.stageBig(stg())?1:2,third=mode!=='daily'&&(score||0)>=1500,pool=third?['r','y','b']:['r','y'],used={},cells=[];
+  const k=R(),n=k<.5?0:k<.92||!PURE.stageBig(stg())?1:2,third=!tut&&mode!=='daily'&&PURE.stageThird(stg()),pool=third?['r','y','b']:['r','y'],used={},cells=[];
   SHAPES[n].forEach(q=>{let sp,st,tries=0;do{sp=pool[(R()*pool.length)|0];st=R()<.15?2:1;}while(used[sp+st]&&++tries<40);used[sp+st]=1;cells.push([q[0],q[1],sp,st]);});
   const p=mkPiece(cells);for(let i=(R()*4)|0;i>0;i--)rotate(p);
   if(deal)p.id=dealt++;
@@ -1452,7 +1455,7 @@ function mood(){
   plantsG.classList.toggle('worry',tense);const el=$('tense');if(el)el.classList.toggle('on',tense);
 }
 /* ---------- ступени забега ---------- */
-/* над счётом — строка ступени: номер и пять сегментов. Пройденные ступени залиты, сегмент текущей заполняется по пути к следующему порогу.
+/* над счётом — строка ступени: номер и по сегменту на ступень (их шесть). Пройденные ступени залиты, сегмент текущей заполняется по пути к следующему порогу.
    Всё в одной строке на месте слова «очки»: в низком окне телефона под счётом сразу стоят цели, отдельной полосе там нет места.
    В задания дня и в обучении ступеней нет, там остаётся «очки» */
 function renderStage(){
@@ -1468,7 +1471,7 @@ function renderStage(){
   bar.innerHTML=h;
   cap.parentNode.setAttribute('aria-label',`Ступень ${n} из ${N}`);
 }
-const STAGE_NEW={2:'бабочки',3:'золотое семя',4:'сорняки',5:'синие ростки'};
+const STAGE_NEW={2:'бабочки',3:'золотое семя',4:'сорняки',5:'синие ростки',6:'два сорняка'};
 /* счёт перешёл порог: новинка встаёт в очередь событий и придёт через два хода, открываются новые цели.
    За каждую новую ступень дают лейку: на первых ступенях целей меньше, а с ними и леек, и без этой награды начало забега выходило труднее прежнего */
 function stageUp(from,to){
@@ -1487,7 +1490,8 @@ const STAGE_CARD={
   2:['Бабочка',['Она садится на цветок. Слейте его,','пока она не улетела:','очки за слияние удвоятся.']],
   3:['Золотое семя',['Оно становится тем растением,','которое растёт рядом.','Ещё приходят фигуры из трёх клеток.']],
   4:['Сорняк',['Он занимает клетку. Его убирает','слияние по соседству или лопатка.']],
-  5:['Синие ростки',['Третий вид растений.','Три разных цветка дают редкий лотос.']]};
+  5:['Синие ростки',['Третий вид растений.','Три разных цветка дают редкий лотос.']],
+  6:['Второй сорняк',['Теперь на грядке бывает','два сорняка сразу.','Их убирает слияние рядом или лопатка.']]};
 const seenStages=()=>{const a=readJ('orangery-stages');return Array.isArray(a)?a:[];};
 function stageCards(from,to){
   const seen=seenStages();
@@ -1502,13 +1506,14 @@ function stageCard(){
   const art=n===2?`<g transform="translate(164,${Y+58})">${plant('r',2)}<g transform="translate(47,9)">${BFLY}</g></g>`
     :n===3?seedArt(195,Y+92,1.9)
     :n===4?`<g transform="translate(164,${Y+58})">${weedArt()}</g>`
+    :n===6?`<g transform="translate(134,${Y+58})">${weedArt()}</g><g transform="translate(194,${Y+58})">${weedArt()}</g>`
     :mini(120,Y+70,'r',1)+mini(160,Y+70,'y',1)+`<g transform="translate(205,${Y+56}) scale(.95)">${plant('b',1)}</g>`;
   showCard('stage',Y,h,line(Y+40,12.5,'over-muted',mode==='daily'?'новое на грядке':`ступень ${n} из ${PURE.STAGES.length}`)+art
     +line(Y+152,21,'over-ink',C[0],600)+C[1].map((t,i)=>line(Y+182+i*22,14.5,'over-ink',t)).join('')
     +button('stageok',Y+h-78,'Понятно','Закрыть и играть дальше'));
 }
-/* теплица расцветает по ходу забега: шесть порогов по очкам. Первые четыре совпадают с порогами ступеней */
-const LEVELS=[100,300,700,1500,2200,3000];let level=0;
+/* теплица расцветает по ходу забега: шесть порогов по очкам. Первые пять совпадают с порогами ступеней */
+const LEVELS=[100,300,650,1000,1600,2400];let level=0;
 function applyLevel(){document.querySelectorAll('#bg1 .bl,#fgl .bl,#fg .blo').forEach(el=>el.classList.toggle('on',+el.dataset.lv<=level));}
 function setLevel(){
   const l=tut?0:LEVELS.filter(v=>score>=v).length;if(l===level)return;
@@ -1790,7 +1795,7 @@ function eventsTick(){
 const HERB={
   r1:{name:'росток мака',hint:'приходит в фигурах'},r2:{name:'бутон мака',hint:'три ростка мака'},r3:{name:'мак',hint:'три бутона мака'},r3d:{name:'махровый мак',hint:'четыре бутона мака за раз'},
   y1:{name:'росток подсолнуха',hint:'приходит в фигурах'},y2:{name:'бутон подсолнуха',hint:'три ростка подсолнуха'},y3:{name:'подсолнух',hint:'три бутона подсолнуха'},y3d:{name:'махровый подсолнух',hint:'четыре бутона подсолнуха за раз'},
-  b1:{name:'росток звездчатки',hint:'приходит после 1 500 очков'},b2:{name:'бутон звездчатки',hint:'три ростка звездчатки'},b3:{name:'звездчатка',hint:'три бутона звездчатки'},b3d:{name:'махровая звездчатка',hint:'четыре бутона звездчатки за раз'},
+  b1:{name:'росток звездчатки',hint:'приходит с пятой ступени'},b2:{name:'бутон звездчатки',hint:'три ростка звездчатки'},b3:{name:'звездчатка',hint:'три бутона звездчатки'},b3d:{name:'махровая звездчатка',hint:'четыре бутона звездчатки за раз'},
   w4:{name:'жемчужный лотос',hint:'три цветка разных видов'},w4r:{name:'розовый лотос',hint:'три мака'},w4y:{name:'золотой лотос',hint:'три подсолнуха'},w4b:{name:'лунный лотос',hint:'три звездчатки'},w4k:{name:'королевский лотос',hint:'четыре цветка за раз'}
 };
 const HROWS=[['r1','r2','r3','r3d'],['y1','y2','y3','y3d'],['b1','b2','b3','b3d']],HLOT=['w4','w4r','w4y','w4b','w4k'],HKEYS=HROWS[0].concat(HROWS[1],HROWS[2],HLOT);
@@ -1948,7 +1953,7 @@ function restore(){
   /* обучение показываем один раз; #tutorial в адресе включает его снова */
   seen=LS.get('orangery-tut')==='1';
   /* кто прошёл обучение до появления ступеней, тот бабочку, сорняк и золотое семя уже видел: карточки новинок ему не нужны */
-  if(seen&&!LS.get('orangery-stages'))put('orangery-stages',[2,3,4,5]);
+  if(seen&&!LS.get('orangery-stages'))put('orangery-stages',[2,3,4,5,6]);
   const savedRun=LS.get('orangery-run'),savedMode=LS.get('orangery-mode')||'free';
   loadHerb();renderHerbBtn();
   mode='free';loadDaily();
@@ -2049,6 +2054,9 @@ function resume(d,msg,still){
   if(mode==='daily'){const sv=d.goals&&d.goals[0];initGoals();if(sv&&sv.type===goals[0].type&&sv.n===goals[0].n&&!sv.done)goals[0].cur=sv.cur;}
   else if(d.goals){goals=d.goals;goals.forEach((g,i)=>{if(g&&g.done)goals[i]=newGoal(i);});}else initGoals();
   openGoals();
+  /* забег мог быть сохранён сборкой с другой сеткой ступеней: карточки уже открытых, но не показанных ступеней встают в очередь
+     и откроются в конце следующего хода. У обычного продолжения и после отмены все они уже показаны, очередь остаётся пустой */
+  if(mode!=='daily'&&!tut){const sn=seenStages();for(let n=2;n<=stg();n++)if(STAGE_CARD[n]&&sn.indexOf(n)<0&&stageQueue.indexOf(n)<0)stageQueue.push(n);}
   /* уровень цветения ставится сразу: без фанфар и без подарочной лейки за уже пройденное */
   level=LEVELS.filter(v=>d.score>=v).length;applyLevel();
   for(let i=0;i<25;i++)renderCell(i);
@@ -2495,7 +2503,7 @@ function altsFor(p){
   /* лейка должна выручать: если ни один вариант не помещается, первый становится одной клеткой.
      Запомненные варианты перепроверяются при каждом открытии: грядка с тех пор могла измениться, а на «лейка спасёт» опираются правила тупика */
   const fix=out=>{
-    if(!out.some(fitsAny)){const pool=mode!=='daily'&&(score||0)>=1500?['r','y','b']:['r','y'];out[0]=mkPiece([[0,0,pool[(R()*pool.length)|0],R()<.15?2:1]]);}
+    if(!out.some(fitsAny)){const pool=!tut&&mode!=='daily'&&PURE.stageThird(stg())?['r','y','b']:['r','y'];out[0]=mkPiece([[0,0,pool[(R()*pool.length)|0],R()<.15?2:1]]);}
     return out;
   };
   if(p.alt)return fix(p.alt);
@@ -3130,7 +3138,7 @@ window.__orangery={LS,localRec,PF,adState,setLastAd:v=>{lastAdAt=v;},setAdFails:
 <!--orangery-build-->
 <div id="orangery-build-label" aria-hidden="true" style="position:fixed;left:8px;bottom:6px;z-index:50;pointer-events:none;font:11px/1.4 system-ui,sans-serif;color:rgba(255,255,255,.85);background:rgba(0,0,0,.38);padding:1px 7px;border-radius:8px"></div>
 <script>/*orangery-update*/(function(){
-var cur='49829ff',at='2026-12-07T05:14:07Z',el=document.getElementById('orangery-build-label');
+var cur='9db1512',at='2026-12-10T05:47:22Z',el=document.getElementById('orangery-build-label');
 try{var d=new Date(at),z=function(v){return String(v).padStart(2,'0')};el.textContent='сборка '+cur+' · '+z(d.getDate())+'.'+z(d.getMonth()+1)+' '+z(d.getHours())+':'+z(d.getMinutes());}catch(e){el.textContent='сборка '+cur;}
 function check(){
   fetch(location.pathname+'?build-check='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():''}).then(function(t){
