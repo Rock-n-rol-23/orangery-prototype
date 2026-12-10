@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <title>Оранжерея: прототип забега</title>
-<meta name="orangery-build" content="6aecff7 2026-12-10T05:55:10Z">
+<meta name="orangery-build" content="acaa715 2026-12-10T05:59:03Z">
 <style>
 /* «Оранжерея», черновой прототип забега. Стиль по orangery/design.md, эталон mockups/styles-v2.html. */
 :root{
@@ -406,6 +406,10 @@ const PURE=(()=>{
      Ждущие лейки считаются, а не отмечаются: если лейки полны или игрок не вышел из задания до нового дня, вторая не затирает первую.
      taskGiftAdd — сколько ждёт после ещё одного выполнения (не больше трёх), taskGiftCount — сколько выдать сейчас */
   const CAN_MAX=3;
+  /* поворот колесом во время переноса: один жест прокрутки — один поворот. Колесо и тачпад шлют события пачкой,
+     поэтому поворот даёт только событие после паузы WHEEL_GAP мс; вызывающий записывает время каждого события */
+  const WHEEL_GAP=120;
+  const wheelTurn=(last,now)=>now-last>=WHEEL_GAP;
   /* бабочка сидит BFLY_MOVES ходов. Над ней дуга из шести точек: горит столько, сколько ходов осталось, гаснут справа налево.
      Координаты считаются от середины бабочки, ось y вниз */
   const BFLY_MOVES=6;
@@ -526,7 +530,7 @@ const PURE=(()=>{
     }
     return out;
   }
-  return {tourHole,tourPlace,wrap,histNorm,histAdd,week,dayShift,SC_WAIT,shortcutOffer,plural,ptsWord,movesWord,movesUpTo,taskKeep,MEDAL_NAMES,legacyMedal,TASKS,dayNum,taskOf,taskMedal,taskPace,paceText,tryText,taskRecipe,taskMedals,weekShown,CAN_MAX,CAN_OVER,canGain,BFLY_MOVES,bflyDots,taskGiftAdd,taskGiftCount,taskLabel,recLine,nextLine,nudge,leftText,mergeSaves,foreign,adGate,canOffer,AD_GAP,AD_CANS,AD_FAILS,fit,shareText,SHOVEL_MAX,SHOVEL_CHAIN,earnsShovel,shovelsOf,digsNeeded,rescue,adOpen,adTool,canUndo,STAGES,stageOf,stageSpan,stageEvents,stageNew,stageWeeds,stageThird,stageGoals,stageBig,goalPool,groupOf,plan,wild};
+  return {tourHole,tourPlace,wrap,histNorm,histAdd,week,dayShift,SC_WAIT,shortcutOffer,plural,ptsWord,movesWord,movesUpTo,taskKeep,MEDAL_NAMES,legacyMedal,TASKS,dayNum,taskOf,taskMedal,taskPace,paceText,tryText,taskRecipe,taskMedals,weekShown,WHEEL_GAP,wheelTurn,CAN_MAX,CAN_OVER,canGain,BFLY_MOVES,bflyDots,taskGiftAdd,taskGiftCount,taskLabel,recLine,nextLine,nudge,leftText,mergeSaves,foreign,adGate,canOffer,AD_GAP,AD_CANS,AD_FAILS,fit,shareText,SHOVEL_MAX,SHOVEL_CHAIN,earnsShovel,shovelsOf,digsNeeded,rescue,adOpen,adTool,canUndo,STAGES,stageOf,stageSpan,stageEvents,stageNew,stageWeeds,stageThird,stageGoals,stageBig,goalPool,groupOf,plan,wild};
 })();
 /*</pure>*/
 /* хранилище данных игрока: память и зеркало в localStorage. Если localStorage недоступен, игра живёт на памяти и облаке */
@@ -2651,7 +2655,7 @@ function rules(page){
     +row(342,[['w',4],['w',4],['w',4]],null,'+600 очков')
     +line(412,14,'over-ink','Новый цветок вырастает там,')+line(432,14,'over-ink','куда вы поставили фигуру.')
     +line(458,14,'over-ink','Грядка заранее показывает результат.')
-    +line(482,14,'over-ink','Нажатие на фигуру в лотке поворачивает её.')
+    +line(482,14,'over-ink',desktop?'Поворот: нажатие в лотке, в переносе — R.':'Нажатие на фигуру в лотке поворачивает её.')
     +line(506,14,'over-ink','Фигуры некуда ставить: конец забега.')
     +button('rnext',528,'Дальше','Вторая страница правил'));
 }
@@ -2665,7 +2669,7 @@ const tourEl=$('tour');
 const TOUR=[
   /* тексты описывают, а не просят: под экскурсией нажатие ведёт дальше, а не в игру */
   {id:'field',t:'Грядка',a:'Сюда перетаскивают фигуры из\u00A0лотка.\nКогда ставить некуда, забег кончается.'},
-  {id:'tray',t:'Лоток',a:'Три фигуры на\u00A0выбор.\nНажатие на\u00A0фигуру поворачивает её.'},
+  {id:'tray',t:'Лоток',a:()=>'Три фигуры на\u00A0выбор.\nНажатие на\u00A0фигуру поворачивает её.'+(desktop?'\nВо\u00A0время переноса: правая кнопка, колесо или\u00A0R.':'')},
   /* по строке на каждую плашку, слева направо, как они стоят в ряду. На десктопе отмена живёт в левой панели и подписана словами */
   {id:'tools',t:'Инструменты',a:()=>'Лейка меняет фигуру в\u00A0лотке.\nЛопатка выкапывает растение.'+(desktop?'':'\nОтмена возвращает ход.')},
   {id:'goals',t:()=>mode==='daily'?'Задание':'Цели',a:()=>mode==='daily'?'Цель на\u00A0сегодня, одна на\u00A0всех.\nЧем меньше ходов, тем выше медаль.':'Три задачи на\u00A0забег.\nЗа\u00A0каждую выполненную цель: лейка.'},
@@ -2907,6 +2911,7 @@ function tutEnd(){
 /* ---------- перетаскивание ---------- */
 function pt(e){const m=game.getScreenCTM();return {x:(e.clientX-m.e)/m.a,y:(e.clientY-m.f)/m.d};}
 function moveDrag(e){
+  drag.e=e;
   const p=drag.p,q=pt(e),w=p.w*STEP-GAP,h=p.h*STEP-GAP;
   const x=q.x-w/2,y=q.y-(drag.touch?h+44:h/2);
   dragG.setAttribute('transform',`translate(${f1(x)},${f1(y)})`);
@@ -2923,6 +2928,18 @@ function beginDrag(e){
   renderTray();dragG.innerHTML=pieceHTML(s.p,CELL,GAP,true);SND.play('pick');markWant(s.p);
   const hand=$('hand');if(hand)hand.remove();
   moveDrag(e);
+  /* способ поворота в переносе мышью не виден с экрана: один раз на устройство о нём говорит подпись. В запись игрока ключ не входит */
+  if(!s.touch&&!tut&&s.p.cells.length>1&&LS.get('orangery-rothint')!=='1'){LS.set('orangery-rothint','1');toast('поворот: правая кнопка, колесо или R');}
+}
+/* поворот фигуры, не отпуская её: правая кнопка, колесо, R или пробел, на телефоне — касание вторым пальцем.
+   Место, проверка «помещается ли» и подсветка результата пересчитываются тут же по последнему положению указателя */
+function rotateDrag(){
+  if(!drag||busy||drag.p.cells.length<2)return false;
+  rotate(drag.p);dragG.innerHTML=pieceHTML(drag.p,CELL,GAP,true);
+  if(drag.e)moveDrag(drag.e);
+  markWant(drag.p);SND.play('turn');buzz(6);save();
+  if(tut){tut.turned=true;renderTut();}
+  return true;
 }
 function endDrag(commit){
   if(!drag)return;
@@ -2933,6 +2950,10 @@ function endDrag(commit){
 }
 /* короткое касание без сдвига поворачивает фигуру, сдвиг или задержка поднимают её */
 game.addEventListener('pointerdown',e=>{
+  /* второй палец во время переноса поворачивает фигуру */
+  if(drag&&drag.touch&&e.pointerType!=='mouse'&&e.pointerId!==drag.id){e.preventDefault();rotateDrag();return;}
+  /* фигуру поднимает только левая кнопка: правая во время переноса занята поворотом */
+  if(e.pointerType==='mouse'&&e.button!==0)return;
   const el=e.target.closest('[data-slot]');
   if(!el||over||modal||drag||pend||paused||!booted)return;
   const k=+el.dataset.slot,p=tray[k];if(!p)return;
@@ -2944,8 +2965,30 @@ game.addEventListener('pointerdown',e=>{
 });
 game.addEventListener('pointermove',e=>{
   if(pend&&e.pointerId===pend.id){e.preventDefault();pend.e=e;const q=pt(e);if(Math.hypot(q.x-pend.x,q.y-pend.y)>7)beginDrag(e);return;}
-  if(drag&&e.pointerId===drag.id){e.preventDefault();moveDrag(e);}
+  if(drag&&e.pointerId===drag.id){
+    e.preventDefault();
+    /* вторая кнопка мыши при зажатой первой приходит не как pointerdown, а как pointermove с номером кнопки.
+       Правую нажали — поворот. Левую отпустили раньше правой — pointerup не придёт, пока зажата правая: фигура ложится сейчас */
+    if(e.pointerType==='mouse'){
+      if(e.button===2&&(e.buttons&2)){moveDrag(e);rotateDrag();return;}
+      if(!(e.buttons&1)){moveDrag(e);endDrag(true);return;}
+    }
+    moveDrag(e);
+  }
 });
+let wheelAt=-Infinity;
+window.addEventListener('wheel',e=>{
+  if(!drag)return;
+  e.preventDefault();
+  if(PURE.wheelTurn(wheelAt,e.timeStamp))rotateDrag();
+  wheelAt=e.timeStamp;
+},{passive:false});
+/* R (на русской раскладке та же клавиша — К) и пробел. Перехват на window: иначе пробел нажал бы кнопку, на которой стоит фокус */
+window.addEventListener('keydown',e=>{
+  if(!drag||(e.code!=='KeyR'&&e.code!=='Space'))return;
+  e.preventDefault();e.stopPropagation();
+  if(!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey)rotateDrag();
+},true);
 game.addEventListener('pointerup',e=>{
   if(pend&&e.pointerId===pend.id){const s=pend;clearTimeout(s.timer);pend=null;try{game.releasePointerCapture(s.id);}catch(err){}turn(s.k);return;}
   if(drag&&e.pointerId===drag.id){moveDrag(e);endDrag(true);}
@@ -3067,6 +3110,8 @@ function act(el){
   }
 }
 game.addEventListener('click',e=>{
+  /* пока фигура в руке, второй палец её поворачивает и кнопок не нажимает */
+  if(drag)return;
   /* режим лопатки: нажатие на обведённую клетку копает; любое другое нажатие, кроме самой плашки, выключает режим и дальше работает как обычно */
   const d=e.target.closest('[data-dig]');
   if(d){if(!paused&&booted)digAt(+d.dataset.dig);return;}
@@ -3171,14 +3216,14 @@ window.__orangery={LS,localRec,PF,adState,setLastAd:v=>{lastAdAt=v;},setAdFails:
   setScore:v=>setScore(v,true),set:(i,sp,st,v)=>{grid[i]=sp?(v?{sp,st,v}:{sp,st}):null;gv++;renderCell(i);},
   place:(k,c,r)=>fits(tray[k],c,r)?place(k,tray[k],c,r):false,
   preview:(k,c,r)=>{showPreview(tray[k],c,r,fits(tray[k],c,r));return preG.childNodes.length;},
-  undo,canUndo:()=>undoOk(),snap:()=>JSON.stringify(snap()),openSwap,stg,stageUp,stageCards};
+  undo,canUndo:()=>undoOk(),rotateDrag,drag:()=>drag&&{k:drag.k,c:drag.c,r:drag.r,ok:drag.ok},snap:()=>JSON.stringify(snap()),openSwap,stg,stageUp,stageCards};
 /*</debug>*/
 })();
 </script>
 <!--orangery-build-->
 <div id="orangery-build-label" aria-hidden="true" style="position:fixed;left:8px;bottom:6px;z-index:50;pointer-events:none;font:11px/1.4 system-ui,sans-serif;color:rgba(255,255,255,.85);background:rgba(0,0,0,.38);padding:1px 7px;border-radius:8px"></div>
 <script>/*orangery-update*/(function(){
-var cur='6aecff7',at='2026-12-10T05:55:10Z',el=document.getElementById('orangery-build-label');
+var cur='acaa715',at='2026-12-10T05:59:03Z',el=document.getElementById('orangery-build-label');
 try{var d=new Date(at),z=function(v){return String(v).padStart(2,'0')};el.textContent='сборка '+cur+' · '+z(d.getDate())+'.'+z(d.getMonth()+1)+' '+z(d.getHours())+':'+z(d.getMinutes());}catch(e){el.textContent='сборка '+cur;}
 function check(){
   fetch(location.pathname+'?build-check='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():''}).then(function(t){
