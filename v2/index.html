@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <title>Оранжерея: прототип забега</title>
-<meta name="orangery-build" content="9db1512 2026-12-10T05:47:22Z">
+<meta name="orangery-build" content="62aeb07 2026-12-10T05:52:16Z">
 <style>
 /* «Оранжерея», черновой прототип забега. Стиль по orangery/design.md, эталон mockups/styles-v2.html. */
 :root{
@@ -399,6 +399,9 @@ const PURE=(()=>{
      Ждущие лейки считаются, а не отмечаются: если лейки полны или игрок не вышел из задания до нового дня, вторая не затирает первую.
      taskGiftAdd — сколько ждёт после ещё одного выполнения (не больше трёх), taskGiftCount — сколько выдать сейчас */
   const CAN_MAX=3;
+  /* лейка сверх запаса не сгорает: вместо неё CAN_OVER очков. canGain — что станет с запасом cans после ещё одной лейки */
+  const CAN_OVER=75;
+  const canGain=c=>{const v=Math.min(CAN_MAX,num(c));return v<CAN_MAX?{cans:v+1,bonus:0}:{cans:CAN_MAX,bonus:CAN_OVER};};
   const taskGiftAdd=n=>Math.min(CAN_MAX,num(n)+1);
   const taskGiftCount=s=>s.mode==='free'&&!s.tut&&!s.over?Math.max(0,Math.min(num(s.pending),CAN_MAX-num(s.cans))):0;
   function taskLabel(t){const n=t.n;
@@ -511,7 +514,7 @@ const PURE=(()=>{
     }
     return out;
   }
-  return {tourHole,tourPlace,wrap,histNorm,histAdd,week,dayShift,SC_WAIT,shortcutOffer,plural,ptsWord,movesWord,movesUpTo,taskKeep,MEDAL_NAMES,legacyMedal,TASKS,dayNum,taskOf,taskMedal,taskPace,paceText,tryText,taskRecipe,taskMedals,weekShown,taskGiftAdd,taskGiftCount,taskLabel,recLine,nextLine,nudge,leftText,mergeSaves,foreign,adGate,canOffer,AD_GAP,AD_CANS,AD_FAILS,fit,shareText,SHOVEL_MAX,SHOVEL_CHAIN,earnsShovel,shovelsOf,digsNeeded,rescue,adOpen,adTool,canUndo,STAGES,stageOf,stageSpan,stageEvents,stageNew,stageWeeds,stageThird,stageGoals,stageBig,goalPool,groupOf,plan,wild};
+  return {tourHole,tourPlace,wrap,histNorm,histAdd,week,dayShift,SC_WAIT,shortcutOffer,plural,ptsWord,movesWord,movesUpTo,taskKeep,MEDAL_NAMES,legacyMedal,TASKS,dayNum,taskOf,taskMedal,taskPace,paceText,tryText,taskRecipe,taskMedals,weekShown,CAN_MAX,CAN_OVER,canGain,taskGiftAdd,taskGiftCount,taskLabel,recLine,nextLine,nudge,leftText,mergeSaves,foreign,adGate,canOffer,AD_GAP,AD_CANS,AD_FAILS,fit,shareText,SHOVEL_MAX,SHOVEL_CHAIN,earnsShovel,shovelsOf,digsNeeded,rescue,adOpen,adTool,canUndo,STAGES,stageOf,stageSpan,stageEvents,stageNew,stageWeeds,stageThird,stageGoals,stageBig,goalPool,groupOf,plan,wild};
 })();
 /*</pure>*/
 /* хранилище данных игрока: память и зеркало в localStorage. Если localStorage недоступен, игра живёт на памяти и облаке */
@@ -1100,6 +1103,8 @@ const SND=(()=>{
     level:(b,t)=>{pluck(b,t,note(7),.11);pluck(b,t+.13,note(9),.11);pluck(b,t+.26,note(12),.1);},
     over:(b,t)=>{pluck(b,t,note(7),.14);pluck(b,t+.32,note(5),.14);pluck(b,t+.68,note(2),.13);},
     dig:(b,t)=>{const p=vary(25),v=jit(.08);blip(b,t,130*p,60*p,.12,.2*v);hiss(b,t+.03,.14,.06*v,650*jit(.1));},
+    /* лишняя лейка стала очками: два тихих щипка чуть позже фанфар лотоса, цели или ступени, чтобы не утонуть в них */
+    bonus:(b,t)=>{pluck(b,t+.45,note(12),.07);pluck(b,t+.54,note(16),.06);},
     ui:(b,t)=>blip(b,t,700,700,.02,.035)
   };
   function bedOn(){
@@ -1400,13 +1405,14 @@ function setBest(){
   t.setAttribute('x',f1(21+w/2));$('best-chip').querySelector('.ring').setAttribute('width',w);
 }
 /* очки взлетают над цветком и улетают в счётчик */
-function flyScore(i,text){
-  const x=mx(i),y=my(i)-20,t=document.createElementNS(NS,'text');
+function flyScore(i,text,dy,dur){
+  /* длинная подпись у крайнего столбца вышла бы за край грядки: её середина прижимается к полю */
+  const x=text.length>8?Math.max(mx(0)+24,Math.min(mx(4)-24,mx(i))):mx(i),y=my(i)-20+(dy||0),t=document.createElementNS(NS,'text'),D=dur||840;
   t.setAttribute('x',x);t.setAttribute('y',y);t.setAttribute('text-anchor','middle');t.setAttribute('class','pop fxp');t.textContent=text;fxG.appendChild(t);
   t.animate(RM?[{opacity:1},{opacity:1,offset:.8},{opacity:0}]
     :[{transform:'translate(0,0) scale(.6)',opacity:0},{transform:'translate(0,-16px) scale(1.2)',opacity:1,offset:.16},{transform:'translate(0,-24px) scale(1)',opacity:1,offset:.5},{transform:`translate(${f1(((desktop?-95:195)-x)*.92)}px,${f1((desktop?315:80+LAY.top)-y)}px) scale(.5)`,opacity:.25}],
-    {duration:840,easing:'cubic-bezier(.4,0,.6,1)',fill:'forwards'});
-  setTimeout(()=>{t.remove();if(!RM)$('score').animate([{transform:'scale(1)'},{transform:'scale(1.16)'},{transform:'scale(1)'}],{duration:240,easing:'ease-out'});},850);
+    {duration:D,easing:'cubic-bezier(.4,0,.6,1)',fill:'forwards'});
+  setTimeout(()=>{t.remove();if(!RM)$('score').animate([{transform:'scale(1)'},{transform:'scale(1.16)'},{transform:'scale(1)'}],{duration:240,easing:'ease-out'});},D+10);
 }
 /* ударная волна: соседи отклоняются от точки слияния и пружинят обратно */
 function shove(i,power){
@@ -1569,7 +1575,7 @@ async function playStep(s){
   const power=big?3:Math.min(3,s.combo);
   FX.hit(i,s.res?(s.res.v&&'ryb'.indexOf(s.res.v)>=0?s.res.v:s.res.sp):'w',power);shove(i,power);buzz(big?[14,30,22]:10);
   if(!s.res){SND.play('clear');FX.rise(26);}
-  else if(s.res.st===4){SND.play('lotus');stats.lotus++;FX.rise(22);cheer(i);gainCan();}
+  else if(s.res.st===4){SND.play('lotus');stats.lotus++;FX.rise(22);cheer(i);gainCan(i);}
   else SND.play('merge',s.res.st,s.combo);
   if(!RM&&big)scr.animate([{transform:'translate(0,0)'},{transform:'translate(-4px,2px)'},{transform:'translate(3px,-3px)'},{transform:'translate(-3px,-1px)'},{transform:'translate(2px,2px)'},{transform:'translate(0,0)'}],{duration:340,easing:'ease-out'});
   else if(!RM&&s.combo>=3)scr.animate([{transform:'scale(1)'},{transform:'scale(1.022)'},{transform:'scale(1)'}],{duration:380,easing:'ease-out'});
@@ -1599,8 +1605,10 @@ async function place(k,p,c,r){
   if(tut){tutDone();return;}
   if(mode==='daily'&&goals&&goals[0]&&goals[0].done){gameOver();return;}
   if(tray.every(t=>!t)){tray=[newPiece(),newPiece(),newPiece()];renderTray(true);}
-  const st1=stg();
-  if(st1>st0)stageUp(st0,st1);
+  /* лишняя лейка даёт очки, а они сами могут перевести счёт через порог ступени или закрыть цель на очки, за которые положена ещё лейка.
+     Поэтому цели и ступени пересчитываются, пока счёт не перестанет меняться: ни ступень, ни награда не пропускаются */
+  let st1=st0;
+  for(let k=0;k<8;k++){const s0=score;checkGoals();const b=stg();if(b>st1){stageUp(st1,b);st1=b;}if(score===s0)break;}
   eventsTick();mood();save();
   checkEnd();
   /* карточки новинок встают в очередь и показываются, когда забег продолжается и поверх ничего не открыто.
@@ -1875,7 +1883,7 @@ function checkGoals(){
     /* задание дня: выполнение заканчивает попытку (это делает place после хода); лейки и новой цели нет */
     if(mode==='daily'){SND.play('level');return;}
     gTier[g.type]=(gTier[g.type]||0)+1;
-    const had=cans,id=runId;gainCan();toast(cans>had?'цель выполнена: +1 лейка':'цель выполнена');SND.play('level');FX.rise(10);
+    const id=runId;toast(gainCan()==='can'?'цель выполнена: +1 лейка':'цель выполнена');SND.play('level');FX.rise(10);
     setTimeout(()=>{if(id!==runId||goals[i]!==g)return;goals[i]=newGoal(i);renderGoals();save();},1500);
   });
   renderGoals();
@@ -2035,7 +2043,7 @@ function loadRun(raw){
     }
     const E=d.ev||{},eb=E.bfly,bi=eb?num(eb.i):-1;
     const evv={next:num(E.next)||6,idx:num(E.idx),gold:!!E.gold,intro:typeof E.intro==='string'&&/^[bgw]{0,3}$/.test(E.intro)?E.intro:'',bfly:eb&&bi<25&&d.grid[bi]&&d.grid[bi].sp!=='x'?{i:bi,left:Math.max(1,num(eb.left))}:null};
-    return {ev:evv,goals:gl,tier:gt,issued:num(G&&G.issued),grid:d.grid.map(t=>t?(one(t.v,'rybkd')?{sp:t.sp,st:t.st,v:t.v}:{sp:t.sp,st:t.st}):null),tray:tr,score:num(d.score),cans:Math.min(3,num(d.cans)),shovels:PURE.shovelsOf(d.shovels),adCans:Math.min(PURE.AD_CANS,num(d.adCans)),dealt:num(d.dealt),rs:(+d.rs||0)|0,seed:(+d.seed||0)|0,stats:{moves:num(st.moves),lotus:num(st.lotus),combo:num(st.combo)}};
+    return {ev:evv,goals:gl,tier:gt,issued:num(G&&G.issued),grid:d.grid.map(t=>t?(one(t.v,'rybkd')?{sp:t.sp,st:t.st,v:t.v}:{sp:t.sp,st:t.st}):null),tray:tr,score:num(d.score),cans:Math.min(PURE.CAN_MAX,num(d.cans)),shovels:PURE.shovelsOf(d.shovels),adCans:Math.min(PURE.AD_CANS,num(d.adCans)),dealt:num(d.dealt),rs:(+d.rs||0)|0,seed:(+d.seed||0)|0,stats:{moves:num(st.moves),lotus:num(st.lotus),combo:num(st.combo)}};
   }catch(e){return null;}
 }
 function clearUI(){
@@ -2353,11 +2361,18 @@ function renderLabel(){
   labelG.innerHTML=canChip+shChip+undoChip
     +(stuck?`<g id="giveup" class="btn" role="button" tabindex="0" aria-label="Закончить забег"><rect class="ring" x="281" y="603" width="88" height="44" rx="22" style="fill:transparent"/><text class="link" x="325" y="630" text-anchor="middle" style="${fill('muted-low')}">закончить</text></g>`:'');
 }
-/* лейка: заменить неудобную фигуру на одну из двух. Одна в начале забега, ещё дают за лотос, за цель, за новую ступень и за задание дня (см. taskGift), больше трёх не копится */
-function gainCan(){
-  if(tut||cans>=3)return;
-  cans++;renderLabel();toast('+1 лейка');
+/* лейка: заменить неудобную фигуру на одну из двух. Одна в начале забега, ещё дают за лотос, за цель, за новую ступень и за задание дня (см. taskGift).
+   Больше трёх не копится: лишняя даёт 75 очков (PURE.canGain) и подпись над клеткой at (без клетки — над серединой грядки).
+   Это единственное место, где лейка начисляется по ходу забега. Возвращает 'can', 'bonus' или null (в обучении) */
+let bonusUp=0;
+function gainCan(at){
+  if(tut)return null;
+  const r=PURE.canGain(cans);
+  /* за один ход лишних леек бывает несколько (лотос, цель, ступень): подписи встают лесенкой, а не одна на другую */
+  if(r.bonus){const k=bonusUp++;setTimeout(()=>{bonusUp=Math.max(0,bonusUp-1);},1300);setScore(score+r.bonus,true);flyScore(at==null?12:at,'лейки полны: +'+r.bonus,-22-15*k,1300);SND.play('bonus');return 'bonus';}
+  cans=r.cans;renderLabel();toast('+1 лейка');
   const el=$('can');if(el&&!RM)el.animate([{transform:'scale(1)'},{transform:desktop?'scale(1.08)':'scale(1.2)'},{transform:'scale(1)'}],{duration:340,easing:'ease-out'});
+  return 'can';
 }
 /* лопатка: выкопать растение или сорняк с грядки. В начале забега лопаток нет, дают за цепочку, больше двух не копится */
 function gainShovel(src){
@@ -3138,7 +3153,7 @@ window.__orangery={LS,localRec,PF,adState,setLastAd:v=>{lastAdAt=v;},setAdFails:
 <!--orangery-build-->
 <div id="orangery-build-label" aria-hidden="true" style="position:fixed;left:8px;bottom:6px;z-index:50;pointer-events:none;font:11px/1.4 system-ui,sans-serif;color:rgba(255,255,255,.85);background:rgba(0,0,0,.38);padding:1px 7px;border-radius:8px"></div>
 <script>/*orangery-update*/(function(){
-var cur='9db1512',at='2026-12-10T05:47:22Z',el=document.getElementById('orangery-build-label');
+var cur='62aeb07',at='2026-12-10T05:52:16Z',el=document.getElementById('orangery-build-label');
 try{var d=new Date(at),z=function(v){return String(v).padStart(2,'0')};el.textContent='сборка '+cur+' · '+z(d.getDate())+'.'+z(d.getMonth()+1)+' '+z(d.getHours())+':'+z(d.getMinutes());}catch(e){el.textContent='сборка '+cur;}
 function check(){
   fetch(location.pathname+'?build-check='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():''}).then(function(t){
