@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <title>Оранжерея: прототип забега</title>
-<meta name="orangery-build" content="f035285 2026-12-10T06:19:39Z">
+<meta name="orangery-build" content="901b5d5 2026-12-10T08:23:56Z">
 <style>
 /* «Оранжерея», черновой прототип забега. Стиль по orangery/design.md, эталон mockups/styles-v2.html. */
 :root{
@@ -2680,16 +2680,18 @@ function rules(page){
   const row=(y,a,b,cap)=>a.map((q,i)=>mini(52+i*40,y,q[0],q[1])).join('')+chev(184,y+13)
     +(b?mini(202,y,b[0],b[1]):`<g transform="translate(221,${y+19}) scale(1.7)"><path d="${STAR}" style="${fill('gold')}"/></g>`)
     +`<text x="254" y="${y+24}" style="font-size:13.5px;${fill('over-ink')}">${cap}</text>`;
-  showCard('help',124,476,xBtn(124,'Закрыть правила')+line(166,21,'over-ink','Правила',600)
+  /* на десктопе о повороте две строки (в лотке и в переносе), карточка выше на строку */
+  const rd=desktop?20:0;
+  showCard('help',124,476+rd,xBtn(124,'Закрыть правила')+line(166,21,'over-ink','Правила',600)
     +row(186,[['r',1],['r',1],['r',1]],['r',2],'бутон')
     +row(238,[['y',2],['y',2],['y',2]],['y',3],'цветок')
     +row(290,[['r',3],['y',3],['b',3]],['w',4],'редкий лотос')
     +row(342,[['w',4],['w',4],['w',4]],null,'+600 очков')
     +line(412,14,'over-ink','Новый цветок вырастает там,')+line(432,14,'over-ink','куда вы поставили фигуру.')
     +line(458,14,'over-ink','Грядка заранее показывает результат.')
-    +line(482,14,'over-ink',desktop?'Поворот: нажатие в лотке, в переносе — R.':'Нажатие на фигуру в лотке поворачивает её.')
-    +line(506,14,'over-ink','Фигуры некуда ставить: конец забега.')
-    +button('rnext',528,'Дальше','Вторая страница правил'));
+    +(desktop?line(482,14,'over-ink','Поворот: нажатие на фигуру в лотке,')+line(502,14,'over-ink','в переносе — R или пробел.'):line(482,14,'over-ink','Нажатие на фигуру в лотке поворачивает её.'))
+    +line(506+rd,14,'over-ink','Фигуры некуда ставить: конец забега.')
+    +button('rnext',528+rd,'Дальше','Вторая страница правил'));
 }
 
 /* ---------- экскурсия: прожектор обходит разделы экрана ----------
@@ -2701,7 +2703,7 @@ const tourEl=$('tour');
 const TOUR=[
   /* тексты описывают, а не просят: под экскурсией нажатие ведёт дальше, а не в игру */
   {id:'field',t:'Грядка',a:'Сюда перетаскивают фигуры из\u00A0лотка.\nКогда ставить некуда, забег кончается.'},
-  {id:'tray',t:'Лоток',a:()=>'Три фигуры на\u00A0выбор.\nНажатие на\u00A0фигуру поворачивает её.'+(desktop?'\nВо\u00A0время переноса: правая кнопка, колесо или\u00A0R.':'')},
+  {id:'tray',t:'Лоток',a:()=>'Три фигуры на\u00A0выбор.\nНажатие на\u00A0фигуру поворачивает её.'+(desktop?'\nВо\u00A0время переноса: правая кнопка, колесо, R\u00A0или пробел.':'')},
   /* по строке на каждую плашку, слева направо, как они стоят в ряду. На десктопе отмена живёт в левой панели и подписана словами */
   {id:'tools',t:'Инструменты',a:()=>'Лейка меняет фигуру в\u00A0лотке.\nЛопатка выкапывает растение.'+(desktop?'':'\nОтмена возвращает ход.')},
   {id:'goals',t:()=>mode==='daily'?'Задание':'Цели',a:()=>mode==='daily'?'Цель на\u00A0сегодня, одна на\u00A0всех.\nЧем меньше ходов, тем выше медаль.':'Три задачи на\u00A0забег.\nЗа\u00A0каждую выполненную цель: лейка.'},
@@ -3048,7 +3050,7 @@ function beginDrag(e){
   const hand=$('hand');if(hand)hand.remove();
   moveDrag(e);
   /* способ поворота в переносе мышью не виден с экрана: один раз на устройство о нём говорит подпись. В запись игрока ключ не входит */
-  if(!s.touch&&!tut&&s.p.cells.length>1&&LS.get('orangery-rothint')!=='1'){LS.set('orangery-rothint','1');toast('поворот: правая кнопка, колесо или R');}
+  if(!s.touch&&!tut&&s.p.cells.length>1&&LS.get('orangery-rothint')!=='1'){LS.set('orangery-rothint','1');toast('поворот: правая кнопка, колесо, R или пробел');}
 }
 /* поворот фигуры, не отпуская её: правая кнопка, колесо, R или пробел, на телефоне — касание вторым пальцем.
    Место, проверка «помещается ли» и подсветка результата пересчитываются тут же по последнему положению указателя */
@@ -3353,7 +3355,7 @@ window.__orangery={LS,localRec,PF,adState,setLastAd:v=>{lastAdAt=v;},setAdFails:
 <!--orangery-build-->
 <div id="orangery-build-label" aria-hidden="true" style="position:fixed;left:8px;bottom:6px;z-index:50;pointer-events:none;font:11px/1.4 system-ui,sans-serif;color:rgba(255,255,255,.85);background:rgba(0,0,0,.38);padding:1px 7px;border-radius:8px"></div>
 <script>/*orangery-update*/(function(){
-var cur='f035285',at='2026-12-10T06:19:39Z',el=document.getElementById('orangery-build-label');
+var cur='901b5d5',at='2026-12-10T08:23:56Z',el=document.getElementById('orangery-build-label');
 try{var d=new Date(at),z=function(v){return String(v).padStart(2,'0')};el.textContent='сборка '+cur+' · '+z(d.getDate())+'.'+z(d.getMonth()+1)+' '+z(d.getHours())+':'+z(d.getMinutes());}catch(e){el.textContent='сборка '+cur;}
 function check(){
   fetch(location.pathname+'?build-check='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():''}).then(function(t){
