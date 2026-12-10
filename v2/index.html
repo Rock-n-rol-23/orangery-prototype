@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <title>Оранжерея: прототип забега</title>
-<meta name="orangery-build" content="0c65411 2026-12-10T06:09:05Z">
+<meta name="orangery-build" content="f035285 2026-12-10T06:19:39Z">
 <style>
 /* «Оранжерея», черновой прототип забега. Стиль по orangery/design.md, эталон mockups/styles-v2.html. */
 :root{
@@ -184,6 +184,7 @@ noscript p{color:var(--over-ink);font-family:var(--font-game);padding:24px}
 @keyframes bfglow{from{opacity:.15}to{opacity:.5}}
 .lite .hurry .flap{animation-duration:.32s}
 .lite .bfglow{animation:none}
+.lite #hintg .pulse{animation:none}
 .drop{animation-name:dropf;animation-timing-function:linear;animation-iteration-count:infinite}
 @keyframes dropf{from{transform:translateY(-30px)}to{transform:translateY(240px)}}
 /* пауза (реклама, скрытая вкладка): сцена замирает вместе со звуком */
@@ -1637,8 +1638,9 @@ async function place(k,p,c,r){
   /* карточки новинок встают в очередь и показываются, когда забег продолжается и поверх ничего не открыто.
      Если сейчас мешает другая карточка (предложение ролика), очередь дождётся конца следующего хода */
   if(st1>st0)stageCards(st0,st1);else stageCard();
-  /* подсказки, вставшие в очередь за этот ход (первая находка, первая лопатка): после карточек новинок, иначе карточка тут же закрыла бы подсказку */
-  hintFlush();
+  /* подсказки, вставшие в очередь за этот ход (первая находка, первая лопатка): после карточек новинок, иначе карточка тут же закрыла бы подсказку,
+     и чуть погодя: подписи хода («новое в гербарии», «+1 лопатка») живут полторы секунды на том же месте, что и стекло у верхних кнопок */
+  hintLater(1300);
 }
 /* конец забега: сад засыпает, потом появляется его снимок. Выполненное задание дня сад не усыпляет: это победа, а не конец */
 async function gameOver(){
@@ -1706,13 +1708,13 @@ async function gameOver(){
   /* задание дня впервые: ссылка на него в рамке и строка под ней. Это четвёртая одноразовая подсказка, она живёт прямо на карточке итогов.
      Кто сегодня задание уже выполнил, тот о нём знает: отметка ставится без показа */
   let dh=0;
-  if(!isDaily&&PURE.hintDue('daily',hintState())){if(links[0]&&links[0][0]==='dgo')dh=22;hintMark('daily');}
+  if(!isDaily&&PURE.hintDue('daily',hintState())){if(links[0]&&links[0][0]==='dgo')dh=24;hintMark('daily');}
   const html=xBtn(160,'Закрыть итоги и посмотреть на грядку')+line(196,isDaily?19:21,'over-ink',title,600)
     +`<g transform="rotate(-2.2 195 356)"><g id="polaroid" class="fxp"><rect x="80" y="210" width="230" height="282" rx="9" style="${fill('over-ink')}"/><rect x="91" y="221" width="208" height="208" rx="5" style="fill:${u('soil')}"/><g clip-path="url(#photo)">${photo}</g>
       <text x="195" y="468" text-anchor="middle" style="font-size:23px;font-weight:600;${fill('dark')}">${cap}</text></g></g>`
     +rows+button(main[0],by,main[1],main[2])
     +links.map((l,i)=>linkBtn(l[0],by+86+i*42+(i>0?dh:0),l[1],l[2],l[3])).join('')
-    +(dh?`<rect class="made pulse" x="60" y="${by+60}" width="270" height="42" rx="21" style="pointer-events:none"/>`+line(by+115,12.5,'over-muted','каждый день новая цель · за неё лейка'):'');
+    +(dh?`<rect class="made pulse" x="60" y="${by+60}" width="270" height="42" rx="21" style="pointer-events:none"/>`+line(by+118,12.5,'over-muted','каждый день новая цель · за неё лейка'):'');
   overCard={y:160,h:by+86+(Math.max(1,links.length)-1)*42+26-160+dh,html};
   showCard('over',overCard.y,overCard.h,html);
   modal=null;
@@ -2098,7 +2100,12 @@ function clearUI(){
   busy=false;over=false;overHid=false;slept=false;lastTry=null;modal=null;drag=null;swap=false;dig=false;digG.innerHTML='';stuck=false;undoRec=null;overCard=null;stageQueue=[];gv++;runId++;
   overG.style.display='none';overG.innerHTML='';dragG.innerHTML='';fxG.innerHTML='';showPreview(null);
   if(tourS){tourBack={first:tourS.first};tourEnd(true,true);}
+  /* подсказка о гербарии, которую пересборка экрана застала в очереди или в первую секунду показа, остаётся ждать: её повод — первая находка —
+     повторится нескоро. Гербарий отмена хода не откатывает, так что подсказка остаётся правдой; если запись игрока заменили пустой,
+     hintShow её не покажет (см. HINT_TXT.herb.ok) */
+  const keep=hintQ.indexOf('herb')>=0||(hintOn&&hintOn.id==='herb'&&!hintOn.marked)?['herb']:[];
   hintQ=[];clearTimeout(hintGT);clearTimeout(hintFT);hintHide('reset');
+  hintQ=keep;if(keep.length)hintLater(1300);
 }
 function resume(d,msg,still){
   clearUI();grid=d.grid;tray=d.tray;cans=d.cans;shovels=d.shovels;adCans=d.adCans||0;stats=d.stats;dealt=d.dealt;rs=d.rs;score=d.score;
@@ -2118,6 +2125,8 @@ function resume(d,msg,still){
   level=LEVELS.filter(v=>d.score>=v).length;applyLevel();
   for(let i=0;i<25;i++)renderCell(i);
   setScore(d.score);renderTray(!still);mood();renderLabel();renderSeed();renderGoals();renderEvt();toast(msg||'забег продолжается');syncPlay();if(reseed)save();checkEnd();
+  /* продолженный забег — тоже свободная игра: кто пришёл со старой сборки с сохранённым забегом, подсказку о цели видит в нём, а не в следующем */
+  if(mode==='free'&&!tut)hintSoon();
 }
 function startRun(){
   clearUI();
@@ -2413,7 +2422,7 @@ function renderLabel(){
 }
 /* лейка: заменить неудобную фигуру на одну из двух. Одна в начале забега, ещё дают за лотос, за цель, за новую ступень и за задание дня (см. taskGift).
    Больше трёх не копится: лишняя даёт 75 очков (PURE.canGain) и подпись над клеткой at (без клетки — над серединой грядки).
-   Это единственное место, где лейка начисляется по ходу забега. Возвращает 'can', 'bonus' или null (в обучении) */
+   Это единственное место, где лейка начисляется за события забега (лейку за задание дня выдаёт taskGift, она при полном запасе ждёт). Возвращает 'can', 'bonus' или null (в обучении) */
 let bonusUp=0;
 function gainCan(at){
   if(tut)return null;
@@ -2935,7 +2944,7 @@ function tutDone(){
    либо когда она провисела секунду: карточка, открывшаяся раньше, возвращает её в очередь, а не съедает */
 const HINT_TXT={
   goals:{t:'Цель забега',a:'Выполните её и\u00A0получите лейку.',box:()=>{const el=goalsG.querySelector('[data-goal="0"]');return el&&boxOf(el.querySelector('.ring')||el);}},
-  herb:{t:'Гербарий',a:'Новое растение записано сюда.\nНажмите на\u00A0лист, чтобы посмотреть.',box:()=>tourBox('herb')},
+  herb:{t:'Гербарий',a:'Новое растение записано сюда.\nНажмите на\u00A0лист, чтобы посмотреть.',box:()=>tourBox('herb'),ok:()=>Object.keys(herb.c).some(k=>+k.charAt(1)>=2)},
   shovel:{t:'Лопатка',a:'Выкапывает растение или сорняк:\nнажмите на\u00A0неё, потом на\u00A0клетку.',box:()=>tourBox('shovel')}
 };
 let hintOn=null,hintQ=[],hintT=0,hintMT=0,hintGT=0,hintFT=0;
@@ -2960,11 +2969,11 @@ function hintFlush(){
   if(!hintQ.length||hintBusy())return;
   while(hintQ.length){const id=hintQ.shift();if(PURE.hintDue(id,hintState())&&hintShow(id))return;}
 }
-const hintLater=()=>{clearTimeout(hintFT);hintFT=setTimeout(hintFlush,380);};
+const hintLater=ms=>{clearTimeout(hintFT);hintFT=setTimeout(hintFlush,ms||380);};
 /* подсказка о цели: через 900 мс после начала свободного забега, пока она не показана */
 const hintSoon=()=>{clearTimeout(hintGT);hintGT=setTimeout(()=>hint('goals'),900);};
 function hintShow(id){
-  const T=HINT_TXT[id],view=viewNow(),box=T&&view&&T.box();
+  const T=HINT_TXT[id],view=viewNow(),box=T&&view&&(!T.ok||T.ok())&&T.box();
   if(!box||box.w<4||box.h<4)return false;
   /* ширина подобрана так, чтобы строки текста вставали как написаны; мерка экскурсии считает кегль 15, здесь 14 */
   const k=desktop?.75:1,W=276,hole=PURE.tourHole(box,5,view),r=Math.min(26,hole.w/2,hole.h/2);
@@ -3074,7 +3083,12 @@ game.addEventListener('pointerdown',e=>{
   pend={k,p,id:e.pointerId,touch:e.pointerType!=='mouse',x:q.x,y:q.y,e,timer:setTimeout(()=>{if(pend)beginDrag(pend.e);},230)};
 });
 game.addEventListener('pointermove',e=>{
-  if(pend&&e.pointerId===pend.id){e.preventDefault();pend.e=e;const q=pt(e);if(Math.hypot(q.x-pend.x,q.y-pend.y)>7)beginDrag(e);return;}
+  if(pend&&e.pointerId===pend.id){
+    e.preventDefault();
+    /* левую отпустили, пока зажата правая: pointerup не придёт, это то же короткое нажатие — поворот в лотке */
+    if(e.pointerType==='mouse'&&!(e.buttons&1)){const s=pend;clearTimeout(s.timer);pend=null;try{game.releasePointerCapture(s.id);}catch(err){}turn(s.k);return;}
+    pend.e=e;const q=pt(e);if(Math.hypot(q.x-pend.x,q.y-pend.y)>7)beginDrag(e);return;
+  }
   if(drag&&e.pointerId===drag.id){
     e.preventDefault();
     /* вторая кнопка мыши при зажатой первой приходит не как pointerdown, а как pointermove с номером кнопки.
@@ -3102,6 +3116,10 @@ window.addEventListener('keydown',e=>{
 game.addEventListener('pointerup',e=>{
   if(pend&&e.pointerId===pend.id){const s=pend;clearTimeout(s.timer);pend=null;try{game.releasePointerCapture(s.id);}catch(err){}turn(s.k);return;}
   if(drag&&e.pointerId===drag.id){moveDrag(e);endDrag(true);}
+});
+/* захват указателя пропал без pointerup и pointercancel: фигура не должна остаться в руке — с ней молчат кнопки и пробел */
+game.addEventListener('lostpointercapture',e=>{
+  if(drag&&e.pointerId===drag.id&&!(game.hasPointerCapture&&game.hasPointerCapture(drag.id)))endDrag(false);
 });
 game.addEventListener('pointercancel',e=>{
   if(pend&&e.pointerId===pend.id){clearTimeout(pend.timer);pend=null;return;}
@@ -3335,7 +3353,7 @@ window.__orangery={LS,localRec,PF,adState,setLastAd:v=>{lastAdAt=v;},setAdFails:
 <!--orangery-build-->
 <div id="orangery-build-label" aria-hidden="true" style="position:fixed;left:8px;bottom:6px;z-index:50;pointer-events:none;font:11px/1.4 system-ui,sans-serif;color:rgba(255,255,255,.85);background:rgba(0,0,0,.38);padding:1px 7px;border-radius:8px"></div>
 <script>/*orangery-update*/(function(){
-var cur='0c65411',at='2026-12-10T06:09:05Z',el=document.getElementById('orangery-build-label');
+var cur='f035285',at='2026-12-10T06:19:39Z',el=document.getElementById('orangery-build-label');
 try{var d=new Date(at),z=function(v){return String(v).padStart(2,'0')};el.textContent='сборка '+cur+' · '+z(d.getDate())+'.'+z(d.getMonth()+1)+' '+z(d.getHours())+':'+z(d.getMinutes());}catch(e){el.textContent='сборка '+cur;}
 function check(){
   fetch(location.pathname+'?build-check='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():''}).then(function(t){
