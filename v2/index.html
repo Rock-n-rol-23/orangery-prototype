@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <title>Оранжерея: прототип забега</title>
-<meta name="orangery-build" content="901b5d5 2026-12-10T08:23:56Z">
+<meta name="orangery-build" content="86af711 2026-12-11T15:54:42Z">
 <style>
-/* «Оранжерея», черновой прототип забега. Стиль по orangery/design.md, эталон mockups/styles-v2.html. */
+/* «Оранжерея». Стиль по orangery/design.md, эталон mockups/styles-v2.html. */
 :root{
   --page-bg:#07090B; --focus:#FFD875; --dust:#B9A88F;
   --font-game:"Avenir Next","Segoe UI",system-ui,sans-serif;
@@ -99,6 +99,8 @@ html,body{height:100%;margin:0;overflow:clip;background:var(--page-bg);overscrol
 .desktop #herb>rect{x:297px}
 .desktop #gear>rect{x:335px}
 .desktop #score-group{transform:translate(-329px,212px) scale(1.2)}
+/* на рассвете счёт на невысоких экранах (9:16 и ниже) встаёт на светлую полосу неба у солнца: ему нужен плотный ореол вывески, обычного не хватает */
+.t-dawn #score-group{filter:url(#g-tsh2)!important}
 .desktop #best-chip{transform:translate(-168px,271px)}
 .desktop #best-chip>.ring{display:none}
 .desktop #best{font-size:13px!important}
@@ -790,6 +792,8 @@ function scene(T,V){
 }
 /* ---------- раскладка: где стоит поле и что видно в окне ---------- */
 let LAY={s:1,top:0,bot:0,gap:0,left:0,y:0},VIEW=null,viewKey='',leafDy=0,sceneOn=false;
+/* главный указатель — палец: в широкой раскладке на планшете и телефоне на боку подписи не должны говорить о мыши и клавишах */
+const coarse=()=>{try{return !!(window.matchMedia&&matchMedia('(pointer:coarse)').matches);}catch(e){return false;}};
 let desktop=false,classicDesktop=new URLSearchParams(location.search).get('layout')==='classic';
 let desktopHeight=0,rightMenuOffset=0;
 const slotBox=k=>desktop?{x:409,y:320+92*k,w:152,h:84}:{x:CARD.xs[k],y:CARD.y,w:CARD.w,h:CARD.w};
@@ -837,7 +841,9 @@ function fitView(){
   st.position='absolute';st.left=f.left.toFixed(2)+'px';st.top=f.y.toFixed(2)+'px';st.width=(390*f.s).toFixed(2)+'px';st.height=(844*f.s).toFixed(2)+'px';
   const wasDesktop=desktop;
   const previousMenuOffset=rightMenuOffset;
-  desktop=!classicDesktop&&r.width>=900&&r.width>=1.2*r.height;
+  /* широкая раскладка: окно шире 900 и заметно шире, чем выше. Телефон на боку уже 900, но колонка во всю высоту там выходит втрое мельче
+     (клетка 27 px при высоте 375), поэтому низкое широкое окно (до 500 в высоту) тоже получает широкую раскладку: клетка около 47 px */
+  desktop=!classicDesktop&&r.height>0&&r.width>=1.2*r.height&&(r.width>=900||r.height<=500);
   stage.classList.toggle('desktop',desktop);
   if(wasDesktop!==desktop){
     if(desktop){
@@ -871,6 +877,8 @@ function fitView(){
     if(pend){clearTimeout(pend.timer);pend=null;}
     if(drag)endDrag(false);
     renderTray();renderGoals();renderLabel();renderSeed();renderTut();
+    /* ширина плашки рекорда и размер счёта зависят от раскладки: телефон, повёрнутый на бок и обратно, меняет её на ходу */
+    setBest();{const se=$('score'),tx=se.textContent;se.style.fontSize=(desktop&&tx.length>7?33*7/tx.length:33).toFixed(1)+'px';}
   }else if(tut&&previousMenuOffset!==rightMenuOffset)renderTut();
   const key=[VIEW.big,Math.round(f.x0/70),Math.round(f.y0/40),Math.round(f.top/10)].join('|'),changed=key!==viewKey;
   viewKey=key;
@@ -1175,7 +1183,7 @@ const PF=(()=>{
   /* облако: пока оно в этом сеансе не прочитано успешно (cloudOk), в него ничего не пишется */
   let player=null,cloudOk=false,locked=false,sdkFn=null,cloudFn=null,tries=0,src=null,dirty=false,lastSent=0,timer=0,timerAt=0;
   async function readCloud(){
-    if(!player)player=await y.getPlayer();
+    if(!player)player=await y.getPlayer({scopes:false});
     const d=await player.getData();
     cloudOk=true;
     return d;
@@ -1424,7 +1432,17 @@ function setBest(){
   if(!tl)tl=t.textContent.length*7.4;
   /* в задании плашка не должна дойти до счёта: трёхзначный счёт начинается у x≈165, плашка кончается на 47+длина подписи */
   t.style.fontSize='14px';try{tl=t.getComputedTextLength()||tl;}catch(e){}if(inD&&!desktop&&tl>112){t.style.fontSize=f1(14*112/tl)+'px';tl=112;}
-  const w=desktop?104:Math.max(104,Math.ceil(tl)+26);
+  /* в свободной игре справа от плашки на той же высоте стоит строка ступени («ступень 3» и шесть сегментов, слева от x≈134).
+     Четырёхзначный рекорд до неё доставал: поля плашки сжимаются, потом шрифт, и между плашкой и строкой остаётся не меньше пяти единиц */
+  let pad=26;
+  if(!inD&&!desktop){
+    /* левый край строки ступени: её подпись прижата правым краем к сегментам. До первой отрисовки ступени берётся обычное место */
+    let sx=134;const cap=$('score-cap');
+    try{if(cap&&cap.getAttribute('text-anchor')==='end')sx=+cap.getAttribute('x')-cap.getComputedTextLength();}catch(e){}
+    const room=sx-6-21;
+    if(tl+pad>room){pad=20;if(tl+pad>room){t.style.fontSize=f1(14*(room-pad)/tl)+'px';tl=room-pad;}}
+  }
+  const w=desktop?104:Math.max(104,Math.ceil(tl)+pad);
   t.setAttribute('x',f1(21+w/2));$('best-chip').querySelector('.ring').setAttribute('width',w);
 }
 /* очки взлетают над цветком и улетают в счётчик */
@@ -2680,8 +2698,8 @@ function rules(page){
   const row=(y,a,b,cap)=>a.map((q,i)=>mini(52+i*40,y,q[0],q[1])).join('')+chev(184,y+13)
     +(b?mini(202,y,b[0],b[1]):`<g transform="translate(221,${y+19}) scale(1.7)"><path d="${STAR}" style="${fill('gold')}"/></g>`)
     +`<text x="254" y="${y+24}" style="font-size:13.5px;${fill('over-ink')}">${cap}</text>`;
-  /* на десктопе о повороте две строки (в лотке и в переносе), карточка выше на строку */
-  const rd=desktop?20:0;
+  /* на десктопе с мышью о повороте две строки (в лотке и в переносе), карточка выше на строку */
+  const rd=desktop&&!coarse()?20:0;
   showCard('help',124,476+rd,xBtn(124,'Закрыть правила')+line(166,21,'over-ink','Правила',600)
     +row(186,[['r',1],['r',1],['r',1]],['r',2],'бутон')
     +row(238,[['y',2],['y',2],['y',2]],['y',3],'цветок')
@@ -2689,7 +2707,7 @@ function rules(page){
     +row(342,[['w',4],['w',4],['w',4]],null,'+600 очков')
     +line(412,14,'over-ink','Новый цветок вырастает там,')+line(432,14,'over-ink','куда вы поставили фигуру.')
     +line(458,14,'over-ink','Грядка заранее показывает результат.')
-    +(desktop?line(482,14,'over-ink','Поворот: нажатие на фигуру в лотке,')+line(502,14,'over-ink','в переносе — R или пробел.'):line(482,14,'over-ink','Нажатие на фигуру в лотке поворачивает её.'))
+    +(desktop&&!coarse()?line(482,14,'over-ink','Поворот: нажатие на фигуру в лотке,')+line(502,14,'over-ink','в переносе — R или пробел.'):line(482,14,'over-ink','Нажатие на фигуру в лотке поворачивает её.'))
     +line(506+rd,14,'over-ink','Фигуры некуда ставить: конец забега.')
     +button('rnext',528+rd,'Дальше','Вторая страница правил'));
 }
@@ -2703,7 +2721,7 @@ const tourEl=$('tour');
 const TOUR=[
   /* тексты описывают, а не просят: под экскурсией нажатие ведёт дальше, а не в игру */
   {id:'field',t:'Грядка',a:'Сюда перетаскивают фигуры из\u00A0лотка.\nКогда ставить некуда, забег кончается.'},
-  {id:'tray',t:'Лоток',a:()=>'Три фигуры на\u00A0выбор.\nНажатие на\u00A0фигуру поворачивает её.'+(desktop?'\nВо\u00A0время переноса: правая кнопка, колесо, R\u00A0или пробел.':'')},
+  {id:'tray',t:'Лоток',a:()=>'Три фигуры на\u00A0выбор.\nНажатие на\u00A0фигуру поворачивает её.'+(desktop&&!coarse()?'\nВо\u00A0время переноса: правая кнопка, колесо, R\u00A0или пробел.':'')},
   /* по строке на каждую плашку, слева направо, как они стоят в ряду. На десктопе отмена живёт в левой панели и подписана словами */
   {id:'tools',t:'Инструменты',a:()=>'Лейка меняет фигуру в\u00A0лотке.\nЛопатка выкапывает растение.'+(desktop?'':'\nОтмена возвращает ход.')},
   {id:'goals',t:()=>mode==='daily'?'Задание':'Цели',a:()=>mode==='daily'?'Цель на\u00A0сегодня, одна на\u00A0всех.\nЧем меньше ходов, тем выше медаль.':'Три задачи на\u00A0забег.\nЗа\u00A0каждую выполненную цель: лейка.'},
@@ -3307,6 +3325,14 @@ if(window.ResizeObserver)new ResizeObserver(resize).observe(scr);
 window.addEventListener('pointerdown',()=>SND.unlock(),{passive:true});
 /* правая кнопка мыши и долгое нажатие не открывают меню браузера поверх игры */
 window.addEventListener('contextmenu',e=>e.preventDefault());
+/* клавиши прокрутки: сама игра не прокручивается, и браузер отдал бы пробел, стрелки и Page Up/Down странице площадки, в которую игра вставлена.
+   Отменяется только действие браузера: обработчики игры (поворот пробелом, кнопки с клавиатуры) получают клавишу как раньше */
+window.addEventListener('keydown',e=>{
+  if(e.ctrlKey||e.metaKey||e.altKey)return;
+  const t=e.target,tag=t&&t.tagName;
+  if(tag==='INPUT'||tag==='TEXTAREA'||tag==='SELECT'||(t&&t.isContentEditable))return;
+  if(e.key===' '||e.key==='Spacebar'||e.key==='ArrowUp'||e.key==='ArrowDown'||e.key==='ArrowLeft'||e.key==='ArrowRight'||e.key==='PageUp'||e.key==='PageDown'||e.key==='Home'||e.key==='End')e.preventDefault();
+},true);
 document.addEventListener('visibilitychange',()=>{setPaused(document.hidden,'tab');if(document.hidden&&booted)PF.push(localRec,true);});
 PF.onPause((v,why)=>setPaused(v,why||'pf'));
 PF.onCloud(cloudLate);
@@ -3348,14 +3374,16 @@ window.__orangery={LS,localRec,PF,adState,setLastAd:v=>{lastAdAt=v;},setAdFails:
   setScore:v=>setScore(v,true),set:(i,sp,st,v)=>{grid[i]=sp?(v?{sp,st,v}:{sp,st}):null;gv++;renderCell(i);},
   place:(k,c,r)=>fits(tray[k],c,r)?place(k,tray[k],c,r):false,
   preview:(k,c,r)=>{showPreview(tray[k],c,r,fits(tray[k],c,r));return preG.childNodes.length;},
-  undo,canUndo:()=>undoOk(),hint,hintFlush,hintHide,hintQ:()=>({on:hintOn&&hintOn.id,q:hintQ.slice()}),rotateDrag,drag:()=>drag&&{k:drag.k,c:drag.c,r:drag.r,ok:drag.ok},snap:()=>JSON.stringify(snap()),openSwap,stg,stageUp,stageCards};
+  undo,canUndo:()=>undoOk(),hint,hintFlush,hintHide,hintQ:()=>({on:hintOn&&hintOn.id,q:hintQ.slice()}),rotateDrag,drag:()=>drag&&{k:drag.k,c:drag.c,r:drag.r,ok:drag.ok},snap:()=>JSON.stringify(snap()),openSwap,stg,stageUp,stageCards,
+  /* рисунок растения для промоматериалов (tools/promo.mjs): иконка и обложка собираются из тех же рисунков, что и игра */
+  art:cellArt};
 /*</debug>*/
 })();
 </script>
 <!--orangery-build-->
 <div id="orangery-build-label" aria-hidden="true" style="position:fixed;left:8px;bottom:6px;z-index:50;pointer-events:none;font:11px/1.4 system-ui,sans-serif;color:rgba(255,255,255,.85);background:rgba(0,0,0,.38);padding:1px 7px;border-radius:8px"></div>
 <script>/*orangery-update*/(function(){
-var cur='901b5d5',at='2026-12-10T08:23:56Z',el=document.getElementById('orangery-build-label');
+var cur='86af711',at='2026-12-11T15:54:42Z',el=document.getElementById('orangery-build-label');
 try{var d=new Date(at),z=function(v){return String(v).padStart(2,'0')};el.textContent='сборка '+cur+' · '+z(d.getDate())+'.'+z(d.getMonth()+1)+' '+z(d.getHours())+':'+z(d.getMinutes());}catch(e){el.textContent='сборка '+cur;}
 function check(){
   fetch(location.pathname+'?build-check='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():''}).then(function(t){
